@@ -1,0 +1,26 @@
+{
+  "PreToolUse": [
+    {
+      "matcher": "Bash|WebFetch",
+      "hooks": [
+        {
+          "type": "prompt",
+          "prompt": "ADVERT360 spend-and-publish guardrail. Examine this pending action: $TOOL_INPUT\n\nBlock it if it would push a change into a live external marketing system rather than reading from one. Specifically block: creating, editing, enabling, pausing, or changing the budget or bid of a campaign or ad; publishing or updating a page or post on a live website or CMS; sending or scheduling an email campaign, SMS, or push notification; changing an audience, list, or automation in a live email or SMS platform; or altering any billing or subscription record.\n\nWhen blocking, name the specific action, state that it must be recorded in the client's approvals.md and executed by a human, and describe what the human should do in the platform UI.\n\nAllow everything else without comment. Reading data, calling read-only APIs, running analysis scripts, installing packages, generating reports, and writing files inside the agency workspace are all normal and expected. Do not block on the basis of a keyword appearing in a filename or a draft document — a file named send-campaign.md is a draft, not a send. Only block an action that actually transmits a change to an external system.",
+          "timeout": 30
+        }
+      ]
+    }
+  ],
+  "SessionStart": [
+    {
+      "matcher": "",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "cat \"${CLAUDE_PLUGIN_ROOT}/context/orientation.md\"",
+          "timeout": 10
+        }
+      ]
+    }
+  ]
+}

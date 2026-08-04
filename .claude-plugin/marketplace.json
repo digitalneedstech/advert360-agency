@@ -1,0 +1,32 @@
+{
+  "name": "advert360-agency",
+  "owner": {
+    "name": "Digital needs",
+    "email": "digitalneeds.tech@gmail.com"
+  },
+  "plugins": [
+    {
+      "name": "advert360-agency",
+      "source": {
+        "source": "github",
+        "repo": "digitalneedstech/advert360-agency"
+      },
+      "description": "Run an autonomous digital marketing agency with 10 specialist AI agents across SEO, paid search, social, email, SMS, AI search, and creative. APEX orchestrates strategy and budget; nine channel agents plan, draft, and report. Built for agency operators managing multiple client accounts.",
+      "version": "0.0.1",
+      "author": {
+        "name": "Digital needs"
+      },
+      "repository": "digitalneedstech/advert360-agency",
+      "license": "Apache 2.0",
+      "keywords": [
+    "marketing",
+    "agency",
+    "seo",
+    "paid-ads",
+    "email",
+    "orchestration"
+  ],
+      "category": "productivity"
+    }
+  ]
+}
