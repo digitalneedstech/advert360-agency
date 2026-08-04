@@ -28,6 +28,7 @@ by the user (ask once, then record it in `agency.md`).
 │       ├── profile.md           Business, goals, ICP, geography, competitors, brand voice
 │       ├── plan.md              Tier, active agents, operating mode, spend caps
 │       ├── budget.json          Monthly budget and per-channel allocation
+│       ├── cycle-context.md     Generated digest of this cycle's exports. Read this, not data/
 │       ├── activity-log.md      Append-only log, newest entry at top
 │       ├── approvals.md         Open items awaiting human sign-off
 │       ├── data/                Raw platform exports, named <source>-<YYYY-MM>.csv
@@ -99,6 +100,34 @@ gated action as done.
 Allocations are fractions and must sum to 1.0 across active channels. Validate this on every
 write — an allocation that sums to 1.14 silently overspends the client by 14%.
 
+## Data handling — read the digest, never the raw export
+
+Raw platform exports are large. A search terms report is routinely tens of thousands of rows, and
+reading one into context costs tens of thousands of tokens to learn what the aggregate already says.
+
+If the agency has API access configured, pull fresh data first — this writes the exports and digests
+them in one step:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/fetch-all.py" <workspace> <slug> --period YYYY-MM
+```
+
+Otherwise, with exports already in `data/`, generate the digest directly:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/digest-exports.py" <workspace>/clients/<slug> --period YYYY-MM
+```
+
+This writes `clients/<slug>/cycle-context.md` — totals, derived ROAS, CPA, CTR and CVR, top groups
+by spend and revenue, and a zero-conversion waste table — plus a row in `metrics/metrics-<period>.csv`.
+It reduced a realistic 5,800-row export set by 72x in testing.
+
+**Never use `Read` on anything in `clients/<slug>/data/`.** If the digest lacks a slice you need,
+re-run the script with different `--top` or `--period` values, or write a short script. Both cost a
+fraction of reading the file, and scripts cost no context at all.
+
+Load the `efficient-operation` skill before running a cycle for the full set of cost rules.
+
 ## Data honesty rules
 
 These apply to every agent without exception.
@@ -126,3 +155,6 @@ platform control.
 - `references/client-workspace-schema.md` — full field-level schema for every state file
 - `references/metrics-definitions.md` — exact definition of every metric, and the attribution
   caveats to state when reporting them
+- `../../scripts/digest-exports.py` — the export digest script. Standard library only.
+- `../../scripts/fetch-all.py` and `../../scripts/fetch/README.md` — direct API connectivity for
+  Google Ads, Meta, GA4, Search Console, Klaviyo and Mailchimp. Read-only.

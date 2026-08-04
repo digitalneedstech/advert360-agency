@@ -1,0 +1,23 @@
+# Never commit credentials. The setup wizard writes these outside the workspace by
+# default, but belt and braces - a token in git history is a token you must rotate.
+credentials.json
+.advert360/
+secrets/
+
+# Python bytecode. Regenerated on every run, goes stale against edited source, and
+# has no business in a distributed plugin.
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Agency working data, if someone version-controls the plugin and workspace together.
+# Client performance data and briefs are not plugin source.
+clients/
+portfolio/
+cycle-context.md
+
+# OS noise
+.DS_Store
+Thumbs.db

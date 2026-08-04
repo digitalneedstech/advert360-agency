@@ -25,13 +25,51 @@ common disappointment with this plugin.
 settings and NOVA and PRISM get live keyword, competitor, backlink, and organic research data
 immediately.
 
-**Not available as a connector:** Google Ads, Meta Ads, TikTok Ads, LinkedIn Ads, GA4, Search
-Console, and the email and SMS platforms. No MCP server exists for these in the directory. This
-means the paid-channel agents cannot read live platform data or push changes into a platform. They
-work from exports and produce change instructions for a human to apply.
+**No MCP connector exists** for Google Ads, Meta Ads, TikTok Ads, LinkedIn Ads, GA4, Search Console,
+or the email and SMS platforms. `.mcp.json` only accepts servers that speak the MCP protocol, so a
+REST endpoint cannot be added there directly.
 
-Do not imply otherwise, and do not let a user believe the plugin will manage live ad spend
-autonomously. It plans, drafts, analyses, and reports. Execution in the ad platforms is human.
+**But API access does not require MCP.** The plugin ships a fetch layer that calls these APIs
+directly and writes CSVs into `clients/<slug>/data/`, where the digest pipeline picks them up
+unchanged:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/fetch-all.py" <workspace> <client-slug> --period YYYY-MM
+```
+
+Supports Google Ads (campaigns and search terms), Meta ad-level insights, GA4 channels and landing
+pages, Search Console queries, and Klaviyo or Mailchimp. Standard library only, no installs. It
+digests automatically when done.
+
+**Tell the user to run the fetch on their own machine, not here.** This session's shell is an
+isolated VM: it does not inherit their environment variables, so `${ENV_VAR}` references cannot
+resolve, and platform credentials should not be reachable from a session that keeps transcripts. The
+correct pattern is a scheduled task on their machine that drops fresh CSVs into the workspace, after
+which this plugin reads only the digest.
+
+Credentials belong **outside** the workspace, at a path given by `$ADVERT360_CREDENTIALS`, with every
+secret written as `${ENV_VAR}` rather than a literal. Never offer to write a token into a file in the
+workspace, and never ask the user to paste a token into the conversation. If they paste one anyway,
+tell them plainly to rotate it — it is now in a transcript.
+
+**Point them at the wizard rather than hand-editing config.** `python3 scripts/fetch/setup.py` run
+on their own machine collects the tokens without echoing them, stores each in the OS credential store
+(macOS Keychain, Windows DPAPI, Linux libsecret), writes a config file containing only account ids and
+secret names, locks permissions, and prints the scheduling command for their OS.
+
+**If the user is not technical, recommend skipping the fetch layer entirely.** Manual platform
+exports into `clients/<slug>/data/` cost ten minutes a month, need no credentials at all, and lose no
+functionality — every agent and skill works identically. This is Tier 0 in `scripts/fetch/STORAGE.md`
+and it is a legitimate choice, not a downgrade. Do not push someone into credential management they
+did not ask for.
+
+Storage options are in `scripts/fetch/STORAGE.md`; setup detail and troubleshooting in
+`scripts/fetch/README.md`. The long pole is credentials, not code — Google Ads needs an approved developer token and Meta
+needs app review, both of which take days to weeks. Tell them to start those applications first.
+
+**Even with API access, execution stays human.** The fetch layer is read-only by design. The agents
+analyse, plan, and draft; pushing a change to a live campaign remains gated behind the client's
+`approvals.md`. Do not let a user believe the plugin manages live ad spend autonomously.
 
 ## Setting up Semrush
 
@@ -42,10 +80,20 @@ findings.
 
 Record it in the `agency.md` connector map as `~~seo data -> Semrush (connected)`.
 
-## Setting up the export workflow
+## Two ways to get platform data
 
-For every category without a connector, establish a repeatable export routine. Configure it once
-properly and it costs a few minutes per cycle.
+**Automated (preferred).** Use the fetch layer above. Configure `credentials.json` once, then a
+scheduled job keeps every client's data current with no manual step. Start here if the agency has
+API access or is willing to apply for it.
+
+**Manual exports (fallback).** Works today with zero credentials. Use it while API approvals are
+pending, for platforms the fetch layer does not cover yet (TikTok, LinkedIn, SMS), or for a client
+whose accounts you do not administer.
+
+## Setting up the manual export workflow
+
+For every category without a connector or a fetcher, establish a repeatable export routine.
+Configure it once properly and it costs a few minutes per cycle.
 
 1. **Set up scheduled exports in each platform.** Most ad platforms and analytics tools can email or
    drop a scheduled report. Weekly for paid channels, monthly for analytics and search console.
@@ -65,6 +113,10 @@ properly and it costs a few minutes per cycle.
    numbers are plausible before declaring setup complete.
 
 ## Bringing your own MCP server
+
+Only worth doing if agents need to query live mid-analysis rather than working from a periodic pull.
+The fetch layer covers scheduled bulk data; an MCP server adds interactive follow-up queries at the
+cost of per-platform protocol code.
 
 If the agency already runs an internal API wrapper for the ad platforms, add it to `.mcp.json` at
 the plugin root and map it in `agency.md`. The agents prefer a connector over file ingestion when

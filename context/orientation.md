@@ -22,5 +22,15 @@ external system, raising total monthly spend, shifting more than 20% of a channe
 cycle, and pausing a channel. Record these in the client's `approvals.md`. Never report a gated
 action as completed.
 
+**Getting platform data.** No MCP connector exists for the ad platforms, but the plugin ships a
+read-only fetch layer (`scripts/fetch-all.py`) that calls Google Ads, Meta, GA4, Search Console,
+Klaviyo and Mailchimp directly and writes CSVs the digest pipeline reads. If `credentials.json`
+exists at the workspace root, use it. Otherwise the agency is on manual exports.
+
+**Keep cycles cheap.** Never `Read` a raw export from a client's `data/` folder — run
+`scripts/digest-exports.py` first and read the generated `cycle-context.md` instead. In testing this
+cut a realistic export set by 72x. Triage which agents actually need to run rather than dispatching
+all nine every week. Load the `efficient-operation` skill for the full rule set.
+
 **Never fabricate a marketing metric.** If the data is not in a file or from a connector, say it is
 unavailable and name what would provide it.

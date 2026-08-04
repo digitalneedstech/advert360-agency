@@ -13,8 +13,13 @@ metadata:
 
 Turn a cycle's briefs and metrics into a document the client will actually read.
 
-Load `advert360-core` for conventions. Read `clients/<slug>/briefs/` for the cycle,
-`clients/<slug>/metrics/` for the trend, and `activity-log.md` for what was done.
+Load `advert360-core` for conventions. Read the **current cycle's** briefs in
+`clients/<slug>/briefs/`, `clients/<slug>/metrics/` for the trend, and the recent portion of
+`activity-log.md` for what was done.
+
+Do not read historical briefs, and never read raw exports from `data/` — the numbers you need are
+already in `metrics/metrics-*.csv` and `cycle-context.md`. Building a report is mostly formatting;
+dispatch it to `haiku` once the content is assembled.
 
 For the output file itself, read the `pdf` skill for a PDF, `xlsx` for a spreadsheet, or `docx`
 for an editable document. Ask which format the client expects if `profile.md` does not record it.

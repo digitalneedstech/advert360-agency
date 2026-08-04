@@ -12,12 +12,13 @@ Read this section before installing. It sets correct expectations.
 Every agent produces a written brief backed by data, with specific executable instructions.
 
 **It does not:** push changes into live ad platforms, publish to live websites, or send email and
-SMS. No MCP connector exists for Google Ads, Meta Ads, TikTok Ads, LinkedIn Ads, GA4, Search
-Console, or the email and SMS platforms. The agents work from exported data and produce change
-checklists a human applies in the platform UI. Semrush is bundled and does provide live SEO data.
+SMS. Data flows **in** automatically via the bundled fetch layer; changes flow **out** only through
+human approval. That is a deliberate design choice, not just a technical limit — autonomous
+unsupervised changes to live ad spend is not something worth shipping to other agencies.
 
-This is a deliberate design choice as much as a technical constraint. Autonomous, unsupervised
-changes to live ad spend is not something worth shipping to other agencies.
+**Data access:** Semrush is a live MCP connector. Google Ads, Meta, GA4, Search Console, Klaviyo and
+Mailchimp are covered by read-only fetch scripts that call their APIs directly. TikTok, LinkedIn, and
+SMS platforms are manual export for now.
 
 ## Components
 
@@ -36,7 +37,7 @@ changes to live ad spend is not something worth shipping to other agencies.
 | `prism-ai-search` | GEO / AEO | AI citation baseline, entity consistency, source gap analysis |
 | `canvas-creative` | Creative | Ad copy, creative concepts, landing page structure and copy |
 
-**7 skills** (`skills/`)
+**8 skills** (`skills/`)
 
 - `advert360-core` — workspace conventions, tiers, operating modes, metric definitions. Load first.
 - `onboard-client` — five-step intake, workspace creation, first-90-days plan
@@ -45,6 +46,7 @@ changes to live ad spend is not something worth shipping to other agencies.
 - `agency-portfolio-review` — recurring revenue, churn risk, agent health, aged approvals
 - `client-questions` — answers account questions from workspace data
 - `connect-data-sources` — connector setup and the export workflow
+- `efficient-operation` — token and cost discipline. Load before any cycle.
 
 **2 hooks** (`hooks/hooks.json`)
 
@@ -52,7 +54,95 @@ changes to live ad spend is not something worth shipping to other agencies.
   to human approval instead
 - `SessionStart` — loads plugin orientation so Claude knows the conventions and constraints
 
+**Scripts** (`scripts/`)
+
+- `digest-exports.py` — reduces raw CSV/TSV exports to a compact digest plus a metrics snapshot.
+  Measured 72x context reduction on a 5,800-row export set.
+- `fetch-all.py` + `fetch/` — read-only API clients for Google Ads (campaigns + search terms), Meta
+  (ad-level insights with frequency), GA4 (channels + landing pages), Search Console (queries), and
+  Klaviyo or Mailchimp. Writes CSVs the digest pipeline already reads, then digests them.
+
+Both are standard library only. No `pip install`, no vendor SDKs.
+
+## API connectivity
+
+`.mcp.json` only accepts servers speaking the MCP protocol, so a REST endpoint cannot be added there.
+The fetch layer solves the same problem with far fewer moving parts:
+
+```bash
+python3 scripts/fetch-all.py <workspace> momentum-store --period 2026-08
+```
+
+**Keep credentials outside the workspace and run the fetch on your own machine.** Anything in the
+workspace folder is readable by whatever has access to it — cloud sync, colleagues, a connected AI
+assistant. Account ids there are fine; tokens are not.
+
+```bash
+mkdir -p ~/.advert360
+cp scripts/fetch/credentials.example.json ~/.advert360/credentials.json
+chmod 600 ~/.advert360/credentials.json
+export ADVERT360_CREDENTIALS=~/.advert360/credentials.json
+```
+
+Write every secret as `${ENV_VAR}` so the file itself holds nothing sensitive. The script audits this
+on each run and warns about literal tokens, workspace placement, ungitignored git repos, and loose
+file permissions.
+
+Run the fetch as a scheduled task on your machine; let Claude run the *cycle* afterwards against the
+CSVs it produced. Claude never sees a credential that way.
+Per-client account ids are keyed by client slug, so one config serves the whole roster.
+
+Fastest path — run the wizard once and it handles the config file, the OS credential store, file
+permissions, and the scheduling command for your machine:
+
+```bash
+python3 scripts/fetch/setup.py
+```
+
+**Where to keep credentials: `scripts/fetch/STORAGE.md`.** Four tiers; pick one and stop reading.
+Tier 0 is "no credentials at all, use manual exports" — a legitimate choice that costs nothing and
+loses no functionality. Tier 2 (OS keychain, via the wizard) suits most agencies.
+
+Setup detail and troubleshooting: `scripts/fetch/README.md`.
+
+**Start the credential applications before writing any code.** Google Ads needs an approved developer
+token and Meta needs app review plus business verification — days to weeks each, and they are the long
+pole on this integration. The code is ready and waiting.
+
+API versions are configurable. Current defaults are Google Ads `v24`, Meta `v25.0`, Klaviyo revision
+`2026-01-15`; both Google and Meta ship majors regularly and sunset old ones, so expect to bump these.
+
+Want agents querying live mid-analysis instead of working from a periodic pull? That needs a real MCP
+server. The fetch layer is the cheaper 90% — add the server later if the interactive case justifies it.
+
 **1 MCP server** (`.mcp.json`) — Semrush, for SEO and competitor data
+
+## Cost control
+
+Running ten agents across many clients could get expensive. Three mechanisms keep it from doing so.
+
+**Exports never enter context.** A Google Ads search terms report is routinely 5,000 to 100,000 rows.
+Reading one costs tens of thousands of tokens and reveals nothing the aggregate does not. Instead:
+
+```bash
+python3 scripts/digest-exports.py <workspace>/clients/<slug> --period 2026-08
+```
+
+The script does the arithmetic in Python, where rows are free, and writes `cycle-context.md` with
+totals, derived ROAS/CPA/CTR/CVR, top groups by spend and revenue, and a zero-conversion waste table.
+On a test set of 5,800 rows across four files it turned 368 KB of CSV into a 5 KB digest — roughly
+92,000 tokens down to 1,300. It handles the usual export mess: preamble rows before the header,
+`$1,234.56` formatting, tab-delimited files, and the different column names Google, Meta, TikTok,
+LinkedIn, and the ESPs all use.
+
+**Agents are triaged, not all dispatched.** A weekly cycle runs the two to four agents with fresh
+data or an open issue, not all nine. Monthly cycles run the full set. Skipped agents are named in the
+summary so nothing goes quietly unmanaged.
+
+**Shared context is built once.** The cycle preflight generates one digest that every agent reads,
+rather than nine agents each independently reading the same five workspace files.
+
+Ask for "a light cycle" any time you want the cheapest useful pass.
 
 ## Setup
 
@@ -86,14 +176,17 @@ Ask Claude to set up the agency workspace, or create it by hand. See
 Open connector settings and connect Semrush. It is referenced in this plugin's `.mcp.json` and
 needs your own Semrush account. Verify it by asking for a domain overview on any site.
 
-### 4. Set up exports for everything else
+### 4. Get platform data flowing
 
-For each platform without a connector, configure a scheduled export and drop the files into
-`clients/<slug>/data/` using the pattern `<source>-<YYYY-MM>.csv`. Run the `connect-data-sources`
-skill and it will walk you through which report to export from each platform and which columns are
-required. Weekly for paid channels, monthly for analytics.
+**With API access:** copy `scripts/fetch/credentials.example.json` to `<workspace>/credentials.json`,
+fill in what you have, and run `scripts/fetch-all.py`. See `scripts/fetch/README.md`.
 
-The naming pattern matters — the agents locate files by it. A misnamed file reads as missing data.
+**Without it, or for TikTok/LinkedIn/SMS:** configure a scheduled export in each platform and drop the
+files into `clients/<slug>/data/` as `<source>-<YYYY-MM>.csv`. Weekly for paid channels, monthly for
+analytics. The naming pattern matters — the agents locate files by it, and a misnamed file reads as
+missing data.
+
+Either way, run the `connect-data-sources` skill and it will walk you through it.
 
 ### 5. Onboard your first client
 
@@ -120,10 +213,11 @@ If your agency runs an internal API wrapper for the ad platforms, add it to `.mc
 Set `ADS_API_TOKEN` in your environment — never write a credential into a file. Then map it in
 `agency.md` and the agents will prefer it over file ingestion for that category.
 
-### 7. Optional — schedule the cycles
+### 7. Optional — schedule the fetch and the cycles
 
-Ask Claude to run the weekly cycle every Monday morning and the portfolio review every Friday. This
-creates scheduled tasks in Cowork. Scheduling is per-user and cannot ship inside a plugin.
+Ask Claude to fetch data and run the weekly cycle every Monday morning, and the portfolio review every
+Friday. This creates scheduled tasks in Cowork. Scheduling is per-user and cannot ship inside a plugin.
+`scripts/fetch/README.md` also has a cron example that loops the whole roster.
 
 ## Usage
 
@@ -160,7 +254,9 @@ channel logic. The agents are plain markdown; changing a threshold means editing
 
 ## Known limitations
 
-- No live ad platform read or write. Exports only, until connectors exist.
+- No writes to any ad platform. Reads are automated; changes stay human-approved by design.
+- TikTok Ads, LinkedIn Ads, and SMS platforms have no fetcher yet — manual export. `fetch/` files are
+  short and are meant to be copied as templates.
 - Attribution is only as good as the client's analytics. The agents report attribution caveats
   rather than papering over them.
 - SEO and AI search work needs 3–9 months to show results. The agents say this rather than promising
@@ -172,4 +268,20 @@ channel logic. The agents are plain markdown; changing a threshold means editing
 
 ## Version
 
-0.1.0 — first release. Built for internal agency testing before wider distribution.
+0.6.0 — added an interactive setup wizard, OS credential store support (macOS Keychain, Windows
+DPAPI, Linux libsecret), and `STORAGE.md` with tiered guidance for shipping to other agencies.
+
+0.5.0 — credentials now live outside the workspace via `$ADVERT360_CREDENTIALS`, with a per-run
+security audit for literal tokens, git exposure, and file permissions. Documented that the fetch runs
+on the operator's machine, not in an assistant sandbox.
+
+0.4.0 — per-client credential overrides so agency-managed and client-owned platform accounts both
+work in one config; account ownership and data portability recorded at onboarding.
+
+0.3.0 — added the read-only fetch layer for Google Ads, Meta, GA4, Search Console, Klaviyo and
+Mailchimp, with per-client credential mapping and automatic digest handoff.
+
+0.2.0 — added the export digest pipeline, agent triage, model tiering, and the `efficient-operation`
+skill. Built for internal agency testing before wider distribution.
+
+0.1.0 — first release.

@@ -1,9 +1,9 @@
 {
   "name": "advert360-agency",
-  "version": "1.0.0.",
-  "description": "Run an autonomous digital marketing agency with 10 specialist AI agents across SEO, paid search, social, email, SMS, AI search, and creative. APEX orchestrates strategy and budget; nine channel agents plan, draft, and report. Built for agency operators managing multiple client accounts.",
+  "version": "0.6.0",
+  "description": "Run an autonomous digital marketing agency with 10 specialist AI agents across SEO, paid search, social, email, SMS, AI search, and creative. APEX orchestrates strategy and budget. Includes read-only API connectivity for Google Ads, Meta, GA4, Search Console and Klaviyo, plus a token-efficient digest pipeline so large exports never enter model context.",
   "author": {
-    "name": "Digital needs"
+    "name": "Piyush Bhatia"
   },
   "keywords": [
     "marketing",
@@ -11,7 +11,10 @@
     "seo",
     "paid-ads",
     "email",
-    "orchestration"
+    "orchestration",
+    "token-efficient",
+    "google-ads",
+    "meta-ads"
   ],
   "license": "MIT"
 }

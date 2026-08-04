@@ -61,7 +61,32 @@ know not to guess.>
 ## Known constraints
 <Regulatory limits, claim restrictions, seasonality, inventory constraints,
 approval requirements.>
+
+## Account ownership
+<One line per platform: who owns the account, and how we access it.
+This drives credential resolution and, more importantly, what the client
+keeps if they leave.>
+
+| Platform       | Owner  | Access route                          | Portable on exit |
+| -------------- | ------ | ------------------------------------- | ---------------- |
+| Google Ads     | client | linked to our MCC 123-456-7890        | yes              |
+| Meta Ads       | agency | our Business Manager, we created it   | NO - see below   |
+| GA4            | client | our login granted Viewer              | yes              |
+| Search Console | client | our login granted Full user           | yes              |
+| Klaviyo        | client | API key issued to us                  | yes              |
+
+## Data portability note
+<Required whenever any row above says the agency owns the account.
+Example: "We own the Meta ad account. If this client leaves, their pixel
+history, custom audiences, and learning phase data stay with us unless we
+transfer the account. Raise transfer terms at contract renewal.">
 ```
+
+Record ownership at onboarding, not at offboarding. An agency-owned ad account is a
+real commercial asset and a real point of friction on exit — clients who discover at
+termination that they cannot take their conversion history with them do not stay quiet
+about it. Where the client owns the account and grants access, say so; it is a selling
+point worth making explicit.
 
 `primary_goal` determines which efficiency metric APEX optimises. `online_sales` uses ROAS;
 everything else uses cost per qualified lead or cost per action. Never mix the two.

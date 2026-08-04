@@ -13,9 +13,13 @@ metadata:
 
 Give the agency operator a truthful picture of the book of business and where attention is needed.
 
-Load `advert360-core` for conventions. Read `portfolio/roster.csv`, every client's `plan.md`,
-`metrics/`, `activity-log.md`, and `approvals.md`. Read `~~billing` exports from
-`portfolio/` if present for payment status.
+Load `advert360-core` for conventions. Read `portfolio/roster.csv` first — for most questions it
+answers them alone. Only open a client's `plan.md`, latest `metrics/metrics-*.csv`, `approvals.md`,
+and the head of `activity-log.md` when that client is flagged and needs detail.
+
+Across twenty clients, reading every file in every workspace is the most expensive thing this plugin
+can do and it is almost never necessary. Compute what you can from `roster.csv` with a script, then
+drill into the three or four accounts that matter. Never read raw exports from any client's `data/`.
 
 ## Revenue
 

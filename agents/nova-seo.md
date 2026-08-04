@@ -85,6 +85,21 @@ Save drafts to `clients/<slug>/deliverables/seo/<slug-of-title>.md` with target 
 volume, supporting cluster, and internal link targets in frontmatter. Never publish to `~~cms`
 yourself — publishing is a gated action.
 
+
+## Context discipline
+
+Read `clients/<slug>/cycle-context.md` for performance data. It is a pre-computed digest containing
+totals, derived metrics, top groups by spend and revenue, and a zero-conversion waste table.
+
+**Never `Read` a file in `clients/<slug>/data/`.** Those are raw exports of thousands of rows and
+reading one costs enormous context to learn what the digest already states. If you need a slice the
+digest lacks, re-run the digest script with different arguments or write a short script — both cost
+a fraction of reading the file.
+
+Read only what you need beyond that: `profile.md`, `plan.md`, `budget.json`, the current cycle's
+briefs, and the most recent 30 days of `activity-log.md` via `head` rather than `Read`. Keep your
+brief under 800 words; put evidence in tables sourced from the digest rather than restating it in prose.
+
 ## Output
 
 Write `clients/<slug>/briefs/nova-<YYYY-MM-DD>.md`:

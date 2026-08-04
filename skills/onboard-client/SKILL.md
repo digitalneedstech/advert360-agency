@@ -37,13 +37,36 @@ unsure about brand voice, record `UNDEFINED — flag to client` rather than inve
 For each category the client's tier uses, establish how data will arrive. Read `CONNECTORS.md` and
 `agency.md` for what is available.
 
-Be direct about the current reality: Semrush is connected and gives live SEO data. The ad platforms
-have no connector, so their data arrives as exports the client or the agency drops into
-`clients/<slug>/data/`. Say this plainly during onboarding — a client who discovers it in month two
-will feel misled.
+Be direct about the current reality. Semrush is a live connector. Google Ads, Meta, GA4, Search
+Console, and Klaviyo or Mailchimp are pulled by the read-only fetch layer once `credentials.json` is
+configured — check whether it exists at the workspace root and whether this client's ids are mapped.
+TikTok, LinkedIn, and SMS platforms are manual export.
 
-For each source record: category, how it arrives (connector or export), who provides the export,
-and on what cadence. Write the result into `profile.md` under a `## Data sources` heading.
+Nothing pushes changes to a live platform in either case. Say this plainly during onboarding — a
+client who discovers in month two that execution is human will feel misled.
+
+For each source record: category, how it arrives (connector, API fetch, or manual export), who
+provides it, and on what cadence. Write the result into `profile.md` under `## Data sources`.
+
+**Then establish who owns each platform account.** Ask explicitly for every platform, and do not
+assume — this determines both how credentials resolve and what the client keeps if they leave.
+
+- **Client owns it, grants the agency access.** The normal and cleaner arrangement. Google Ads
+  accounts get linked to the agency MCC; Meta ad accounts get shared into the agency Business
+  Manager; GA4 and Search Console grant the agency's login a role. Credentials resolve from the
+  agency defaults in `credentials.json` and only the account id varies.
+- **Agency owns it.** Common when the agency created the account for a client with no prior
+  presence. Works identically for fetching, but the client cannot take conversion history, pixel
+  data, custom audiences, or algorithmic learning with them on exit unless the account is
+  transferred.
+- **Client owns it and will not link to the agency's manager account.** Happens with enterprise
+  clients and with agencies-of-record arrangements. Needs that client's own credentials under
+  `credentials.json` → `<source>.clients.<slug>`, which override the agency defaults key by key.
+
+Write the result into `profile.md` under `## Account ownership` using the table in
+`advert360-core/references/client-workspace-schema.md`. Where the agency owns anything, add the
+data portability note — and raise it with the client now rather than at termination. A client who
+learns at exit that their conversion history is not theirs will say so publicly.
 
 ## Step 3 — Budget allocation
 

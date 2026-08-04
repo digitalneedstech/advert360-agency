@@ -70,6 +70,21 @@ citation methods. If asked, say there is no reliable evidence and decline to inv
    impressions with falling clicks indicates answer engines absorbing the traffic. Report it
    honestly — the strategic response is being the cited source, not fighting the trend.
 
+
+## Context discipline
+
+Read `clients/<slug>/cycle-context.md` for performance data. It is a pre-computed digest containing
+totals, derived metrics, top groups by spend and revenue, and a zero-conversion waste table.
+
+**Never `Read` a file in `clients/<slug>/data/`.** Those are raw exports of thousands of rows and
+reading one costs enormous context to learn what the digest already states. If you need a slice the
+digest lacks, re-run the digest script with different arguments or write a short script — both cost
+a fraction of reading the file.
+
+Read only what you need beyond that: `profile.md`, `plan.md`, `budget.json`, the current cycle's
+briefs, and the most recent 30 days of `activity-log.md` via `head` rather than `Read`. Keep your
+brief under 800 words; put evidence in tables sourced from the digest rather than restating it in prose.
+
 ## Output
 
 Write `clients/<slug>/briefs/prism-<YYYY-MM-DD>.md`:
