@@ -6,7 +6,8 @@ judgement.
 
 | Script | Role | Called by |
 | --- | --- | --- |
-| `send-gate.py` | **The enforcement point.** PreToolUse command hook on every MCP call. Allows or exits 2. Sole writer of `send-log.csv`. | the hook, never an agent |
+| `gate.sh` | Launcher for the gate. Finds a Python that actually runs, and fails closed on sends if none does. | the hook |
+| `send-gate.py` | **The enforcement point.** Allows or exits 2. Sole writer of `send-log.csv`. | `gate.sh`, never an agent |
 | `pipeline-init.py` | Scaffolds `pipeline/` and individual campaigns with correct headers and safe defaults. | operator, `run-prospecting-campaign` |
 | `digest-pipeline.py` | Reduces the campaign CSVs to `campaign-context.md`. `--write-metrics` upserts lead columns into a client's metrics snapshot. | cycle stage 0, SIFT |
 | `ingest-responses.py` | Watermarked, deduped ingest of Forms API responses from stdin. | cycle stage 0 |
@@ -20,6 +21,14 @@ Everywhere else in this plugin a rule is a sentence in a skill, which is fine wh
 is a bad recommendation in a markdown file. Outbound email leaves the building and cannot be
 recalled, so its limits live in a script that exits non-zero — the one mechanism a model cannot
 argue with, because the harness discards the call before the tool runs.
+
+**It is invoked through `gate.sh`, not directly, and that indirection is load-bearing.** On Windows
+`python3` is frequently the Microsoft Store alias stub: it resolves on PATH, prints "Python was not
+found", and exits non-zero without running anything. Claude Code treats a non-zero exit that is not
+exactly 2 as a *non-blocking* error — so `python3 send-gate.py` would have skipped the gate and let
+the send through while appearing to be protected. `gate.sh` tries `python3`, `python` and `py`,
+verifies each actually executes, and if none does it blocks sends while still letting reads
+through, so a missing interpreter cannot break Semrush.
 
 It is wired on `matcher: "mcp__.*"` deliberately. A matcher keyed to a specific server name breaks
 silently, in the permissive direction, the moment the plugin-vs-user tool-naming prefix differs or

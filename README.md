@@ -187,19 +187,9 @@ prompt-injected model.
 ### Turning it on
 
 Ships `enabled: false` and `dry_run: true`. Install it, walk away, and it sends exactly zero email.
-
-```bash
-python3 <plugin>/scripts/pipeline/pipeline-init.py <workspace>
-# fill in sender_identity in pipeline/pipeline-config.json:
-#   from_address, a real physical_address, and unsubscribe_url_base.
-#   The gate refuses to send a body missing the last two.
-python3 <plugin>/scripts/pipeline/pipeline-init.py <workspace> \
-    --campaign saas-founders --owner agency --per-day 40 --total 250 --enrich 250
-```
-
-Then run the whole loop in dry run and read the result before going live. Going live is two
-deliberate edits: `enabled: true` in `pipeline-config.json` **and** `dry_run: false` in
-`campaign.json`.
+Going live takes two deliberate edits, and there is a dry-run pass in between — see
+[Setup Part B](#setup--part-b-outbound-lead-generation-new-in-07) and
+[Runbook B](#runbook-b-your-first-outbound-campaign).
 
 **Kill switch:** `touch <workspace>/pipeline/HALT`. Stops every send immediately, mid-loop,
 whatever any config says.
@@ -239,13 +229,45 @@ rather than nine agents each independently reading the same five workspace files
 
 Ask for "a light cycle" any time you want the cheapest useful pass.
 
-## Setup
+## Upgrading from 0.6.x — does anything change?
+
+**No. If you ignore outbound entirely, nothing about your existing workflow changes.**
+
+Everything added in 0.7.0 is inert until you deliberately switch it on:
+
+| Concern | Reality |
+| --- | --- |
+| Do my existing cycles behave differently? | No. Stage 0 of `run-marketing-cycle` looks for prospecting campaigns owned by that client, finds none, and skips in one line. |
+| Will it email anyone? | No. `enabled: false` and `dry_run: true` ship as defaults, and there is no `pipeline/` folder at all until you create one. |
+| Does the new hook slow down or break Semrush? | No. The gate exits in milliseconds on any tool that is not a send or an enrichment, and it is verified to let Semrush calls through even when Python is missing entirely. |
+| Do I need Apollo, Google OAuth, or `uv`? | Only for outbound. The unconfigured servers simply do not connect; the ten original agents never reference them. |
+| Did the ten existing agents change? | Only `echo-email`, which gained a paragraph telling it *not* to use the prospecting sender for client campaigns. No channel logic was touched. |
+| Are the approval gates weaker? | No. All four still apply. Sending to a client's own list is gated exactly as before — the carve-out covers only cold prospects in `pipeline/campaigns/`. |
+
+The one genuinely new requirement is that **a working Python interpreter must be on PATH**, which
+this plugin already needed for `digest-exports.py`. See the note in step 1 below.
+
+## Setup — Part A: the core agency (unchanged from 0.6)
+
+Skip to Part B if you already have this working.
 
 ### 1. Pick a workspace folder
 
 Choose a folder on your computer for agency data and connect it in Cowork, or point Claude Code at
 it. Everything the agents read and write lives here. It is plain markdown, JSON, and CSV — readable
 and version-controllable.
+
+**Check Python first.** Everything in `scripts/` needs Python 3.8+:
+
+```bash
+python3 --version || python --version
+```
+
+If `python3` prints *"Python was not found; run without arguments to install from the Microsoft
+Store"*, that is the Windows Store alias stub, not Python. Use `python` in the commands throughout
+this README, or disable the alias under **Settings → Apps → Advanced app settings → App execution
+aliases**. The send gate detects and works around this automatically; the manual script commands
+below do not.
 
 ### 2. Create `agency.md`
 
@@ -314,6 +336,182 @@ Ask Claude to fetch data and run the weekly cycle every Monday morning, and the 
 Friday. This creates scheduled tasks in Cowork. Scheduling is per-user and cannot ship inside a plugin.
 `scripts/fetch/README.md` also has a cron example that loops the whole roster.
 
+**Part A is now complete.** The plugin works fully at this point. Everything below is optional.
+
+## Setup — Part B: outbound lead generation (new in 0.7)
+
+Roughly 30 minutes, most of it waiting on Google's OAuth consent screen. Do it once per machine.
+
+### 8. Connect Apollo
+
+Nothing to configure — the official server at `https://mcp.apollo.io/mcp` is already in `.mcp.json`
+and uses OAuth, so there is **no API key to store**. Enable it and authorise in the browser with
+your own Apollo account.
+
+Credits bill to your plan. Searching is free of email credits; revealing an email address is not.
+Verify with: *"search Apollo for 5 marketing directors at UK SaaS companies."*
+
+### 9. Install `uv` and set up Google
+
+Gmail-send and Forms-create come from a community server that runs via `uvx`:
+
+```bash
+# macOS / Linux
+curl -LsSf https://astral.sh/uv/install.sh | sh
+# Windows
+powershell -c "irm https://astral.sh/uv/install.ps1 | iex"
+```
+
+Then create an OAuth client in your own Google Cloud project:
+
+1. [console.cloud.google.com](https://console.cloud.google.com) → new project.
+2. **APIs & Services → Library** → enable **Gmail API** and **Google Forms API**.
+3. **OAuth consent screen** → External → add yourself as a test user.
+4. **Credentials → Create credentials → OAuth client ID → Desktop app.**
+5. Copy the client ID and secret.
+
+Claude Code prompts for both when you enable the plugin and stores them in secure storage, not in
+`settings.json`. Scopes needed: `gmail.send`, `forms.body`, `forms.responses.readonly`.
+
+> Keep the server key named exactly `google-workspace`. The second outbound guardrail matches on
+> it. Renaming it does not break sending — it silently removes a safety layer.
+
+### 10. Scaffold the pipeline
+
+```bash
+python3 <plugin>/scripts/pipeline/pipeline-init.py <workspace>
+```
+
+Creates `<workspace>/pipeline/` with sending **disabled**. Now open
+`pipeline/pipeline-config.json` and replace the three `TODO` values under `sender_identity`:
+
+```json
+"sender_identity": {
+  "from_name": "Your Agency",
+  "from_address": "growth@youragency.com",
+  "physical_address": "Your Agency Ltd, 12 Example Street, Manchester M1 1AA",
+  "unsubscribe_url_base": "https://youragency.com/unsubscribe/"
+}
+```
+
+The last two are **legally required** in cold commercial email and the gate refuses any message
+whose body does not contain both strings verbatim. If you host no unsubscribe page, use
+`mailto:unsubscribe@youragency.com` and add replies to `suppression.csv` yourself.
+
+### 11. Suppress your existing clients — do this before anything else
+
+```bash
+# one line per client domain, plus your own
+printf 'bloomskincare.com,domain,existing_client,manual,%s,setup\n' "$(date +%F)" \
+  >> <workspace>/pipeline/suppression.csv
+```
+
+Cold-emailing your own client is the one mistake here you cannot apologise your way out of.
+`onboard-client` adds new clients automatically from now on; existing ones need this once.
+
+### 12. Verify the safety gate actually fires
+
+Do not skip this. A gate that has stopped working looks exactly like a well-behaved agent.
+
+```bash
+python3 <plugin>/scripts/pipeline/test-send-gate.py     # expect 22/22 passed
+```
+
+Then the live check — with the kill switch on, ask Claude to send a prospecting email and confirm
+it is **refused before the tool runs**, not merely declined politely:
+
+```bash
+touch <workspace>/pipeline/HALT
+# ask Claude to send something; you should see the gate's kill-switch message
+rm <workspace>/pipeline/HALT
+```
+
+## Running it — step by step
+
+### Runbook A: the weekly cycle (unchanged)
+
+1. Fetch or drop in fresh data → `clients/<slug>/data/`
+2. *"Run the weekly cycle for momentum-store"*
+3. Read the summary in chat; open the linked briefs if you want detail
+4. Action anything sitting in `clients/<slug>/approvals.md`
+
+### Runbook B: your first outbound campaign
+
+Do this once in dry run before you ever send for real.
+
+**1. Create the campaign.**
+
+```bash
+python3 <plugin>/scripts/pipeline/pipeline-init.py <workspace> \
+    --campaign saas-founders --owner agency \
+    --per-day 20 --total 50 --enrich 50
+```
+
+Start small — 50 leads, 20 a day. You are testing the machine, not running a campaign.
+
+`--owner agency` finds clients for *you*. `--owner bloom-skincare` finds leads for *them*.
+
+**2. Source the list.** *"Source leads for the saas-founders campaign."* SCOUT queries Apollo and
+writes `leads.csv`. Free — no email credits yet. Expect a count back, not a list.
+
+**3. Enrich.** *"Enrich the qualified survivors."* SCOUT filters on free fields, drops anything
+suppressed, tells you how many it is about to enrich, then reveals work emails only. **This spends
+your Apollo credits.**
+
+**4. Create the form.** *"Create the intake form for this campaign."* Nine questions, fixed schema,
+ids recorded into `campaign.json`.
+
+**5. Write the copy.** *"Draft the outreach email."* Then **read it yourself.** This is the one
+artefact a stranger will judge your agency on, and it is the step most worth your ten minutes.
+
+**6. Dry run the whole thing.** *"Start sending."* Every attempt returns `blocked_dry_run` and
+nothing is transmitted. Check the result:
+
+```bash
+python3 <plugin>/scripts/pipeline/digest-pipeline.py \
+    <workspace>/pipeline/campaigns/2026-08-agency-saas-founders
+```
+
+Read `campaign-context.md`. Merge fields all resolved? Footer present? Counts sensible?
+
+**7. Go live — two deliberate edits.** Neither should ever be made to unblock a task:
+
+```
+pipeline/pipeline-config.json    "enabled": true
+pipeline/campaigns/<id>/campaign.json    "dry_run": false
+```
+
+Send to **one address you own first**. Confirm it arrives, looks right, and that a second attempt
+to the same person is refused by the dedupe rule. Then let the loop run.
+
+**8. Harvest.** Responses arrive automatically at stage 0 of the next cycle
+(`run-marketing-cycle` for client campaigns, `agency-portfolio-review` for agency ones). SIFT
+scores them; qualified agency leads route to `onboard-client`, qualified client leads to
+`clients/<slug>/leads.csv`.
+
+**Stop everything, instantly, at any point:**
+
+```bash
+touch <workspace>/pipeline/HALT
+```
+
+## How to actually get value from this
+
+- **Run agency-owned campaigns first.** You are your own lowest-risk client. If the copy is weak
+  or the ICP is wrong, you find out on your own pipeline rather than a paying account's.
+- **Trust the disqualified count.** If SIFT disqualifies nine of ten responses, the targeting is
+  wrong — that is the finding, and it is worth more than ten weak leads. Fix the Apollo query, not
+  the scoring thresholds.
+- **Small and slow beats big and fast.** 20 a day from a warm domain outperforms 200 a day from a
+  burned one. The caps exist because deliverability is the whole game.
+- **Let `cost_per_qualified_lead` do the arguing.** Set `cost_model.monthly_prospecting_cost` and
+  outbound becomes directly comparable with paid channels in the same metrics file APEX already
+  reads. For a lead-gen client that is the number that decides budget.
+- **Sell outbound as a tier upgrade.** SCOUT and SIFT sit at SCALE and AGENCY. A GROWTH client
+  whose CPL is climbing has a concrete reason to move up.
+- **Read `campaign-context.md`, never the CSVs.** Same discipline as the export digest, same
+  reason.
+
 ## Usage
 
 Trigger by asking in plain language:
@@ -324,6 +522,8 @@ Trigger by asking in plain language:
 - "Build the monthly report for RushFit" → `client-report`
 - "How is the agency doing? Which clients are at risk?" → `agency-portfolio-review`
 - "Connect my accounts" → `connect-data-sources`
+- "Find me new clients — SaaS founders in the UK" → `run-prospecting-campaign`
+- "Which of this week's form responses are worth calling?" → `sift-lead-qualifier`
 - "Audit Bloom's Google Ads account" → `pulse-search-ads` agent directly
 
 ## Operating modes and gates
