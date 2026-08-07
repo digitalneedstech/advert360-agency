@@ -1,7 +1,7 @@
 {
   "name": "advert360-agency",
-  "version": "0.6.0",
-  "description": "Run an autonomous digital marketing agency with 10 specialist AI agents across SEO, paid search, social, email, SMS, AI search, and creative. APEX orchestrates strategy and budget. Includes read-only API connectivity for Google Ads, Meta, GA4, Search Console and Klaviyo, plus a token-efficient digest pipeline so large exports never enter model context.",
+  "version": "0.7.0",
+  "description": "Run an autonomous digital marketing agency with 12 specialist AI agents across SEO, paid search, social, email, SMS, AI search, creative, and outbound lead generation. APEX orchestrates strategy and budget. SCOUT sources prospects from Apollo and runs metered cold outreach whose volume caps, suppression list and kill switch are enforced by a hook script rather than by instructions; SIFT scores the responses. Includes read-only API connectivity for Google Ads, Meta, GA4, Search Console and Klaviyo, plus a token-efficient digest pipeline so large exports never enter model context.",
   "author": {
     "name": "Piyush Bhatia"
   },
@@ -14,7 +14,23 @@
     "orchestration",
     "token-efficient",
     "google-ads",
-    "meta-ads"
+    "meta-ads",
+    "lead-generation",
+    "outbound",
+    "cold-email",
+    "apollo"
   ],
-  "license": "MIT"
+  "license": "MIT",
+  "userConfig": {
+    "GOOGLE_OAUTH_CLIENT_ID": {
+      "type": "string",
+      "sensitive": true,
+      "description": "OAuth client ID for your own Google Cloud project. Needed for Gmail send and Google Forms in the outbound prospecting pipeline. Leave blank if you are not using outbound."
+    },
+    "GOOGLE_OAUTH_CLIENT_SECRET": {
+      "type": "string",
+      "sensitive": true,
+      "description": "OAuth client secret matching the client ID above. Stored in Claude Code's secure storage, never in settings.json."
+    }
+  }
 }

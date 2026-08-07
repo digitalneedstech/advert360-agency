@@ -11,18 +11,26 @@ Read this section before installing. It sets correct expectations.
 **It does:** research, audit, diagnose, plan, draft, reallocate budget on paper, and report.
 Every agent produces a written brief backed by data, with specific executable instructions.
 
-**It does not:** push changes into live ad platforms, publish to live websites, or send email and
-SMS. Data flows **in** automatically via the bundled fetch layer; changes flow **out** only through
-human approval. That is a deliberate design choice, not just a technical limit — autonomous
-unsupervised changes to live ad spend is not something worth shipping to other agencies.
+**It does not:** push changes into live ad platforms, publish to live websites, or send marketing
+email and SMS **to a client's own list**. Data flows **in** automatically via the bundled fetch
+layer; changes flow **out** only through human approval. That is a deliberate design choice, not
+just a technical limit — autonomous unsupervised changes to live ad spend is not something worth
+shipping to other agencies.
 
-**Data access:** Semrush is a live MCP connector. Google Ads, Meta, GA4, Search Console, Klaviyo and
-Mailchimp are covered by read-only fetch scripts that call their APIs directly. TikTok, LinkedIn, and
-SMS platforms are manual export for now.
+**It does send its own cold outreach.** The outbound prospecting pipeline sources leads from
+Apollo and emails them a link to an intake form, automatically. This is the one thing here that
+reaches a stranger, so it is the one thing whose limits are enforced by a script rather than by
+instructions — see [Outbound lead generation](#outbound-lead-generation). It ships **disabled and
+in dry run**, and turning it on is a deliberate two-step.
+
+**Data access:** Semrush and Apollo are live MCP connectors. Gmail and Google Forms come from a
+Google Workspace MCP server you run yourself. Google Ads, Meta, GA4, Search Console, Klaviyo and
+Mailchimp are covered by read-only fetch scripts that call their APIs directly. TikTok, LinkedIn,
+and SMS platforms are manual export for now.
 
 ## Components
 
-**10 agents** (`agents/`)
+**12 agents** (`agents/`)
 
 | Agent | Channel | Responsibility |
 | --- | --- | --- |
@@ -36,8 +44,10 @@ SMS platforms are manual export for now.
 | `halo-sms-push` | SMS / push | Compliance, behavioural triggers, frequency discipline |
 | `prism-ai-search` | GEO / AEO | AI citation baseline, entity consistency, source gap analysis |
 | `canvas-creative` | Creative | Ad copy, creative concepts, landing page structure and copy |
+| `scout-prospecting` | Outbound | Apollo sourcing, intake form, outreach copy, the metered send. The only agent that contacts strangers. |
+| `sift-lead-qualifier` | Outbound | Scores form responses on ICP fit, budget, timing and authority; routes the qualified ones |
 
-**8 skills** (`skills/`)
+**9 skills** (`skills/`)
 
 - `advert360-core` — workspace conventions, tiers, operating modes, metric definitions. Load first.
 - `onboard-client` — five-step intake, workspace creation, first-90-days plan
@@ -47,11 +57,15 @@ SMS platforms are manual export for now.
 - `client-questions` — answers account questions from workspace data
 - `connect-data-sources` — connector setup and the export workflow
 - `efficient-operation` — token and cost discipline. Load before any cycle.
+- `run-prospecting-campaign` — outbound lead generation, the send caps, and the kill switch
 
-**2 hooks** (`hooks/hooks.json`)
+**4 hooks** (`hooks/hooks.json`)
 
-- `PreToolUse` — blocks any action that would push a change to a live marketing system, routing it
-  to human approval instead
+- `PreToolUse` on `Bash|WebFetch` — blocks any action that would push a change to a live marketing
+  system, routing it to human approval instead
+- `PreToolUse` on `mcp__.*` — runs `send-gate.py`, the deterministic outbound send gate
+- `PreToolUse` on the Google Workspace tools — a second, intent-only check that the recipients are
+  cold prospects and not a client's own list
 - `SessionStart` — loads plugin orientation so Claude knows the conventions and constraints
 
 **Scripts** (`scripts/`)
@@ -61,6 +75,9 @@ SMS platforms are manual export for now.
 - `fetch-all.py` + `fetch/` — read-only API clients for Google Ads (campaigns + search terms), Meta
   (ad-level insights with frequency), GA4 (channels + landing pages), Search Console (queries), and
   Klaviyo or Mailchimp. Writes CSVs the digest pipeline already reads, then digests them.
+- `pipeline/` — the outbound pipeline: `send-gate.py` (enforcement), `pipeline-init.py`
+  (scaffolding), `digest-pipeline.py` (campaign digest + lead metrics), `ingest-responses.py`
+  (watermarked form-response ingest), and `test-send-gate.py` (22 gate acceptance cases).
 
 Both are standard library only. No `pip install`, no vendor SDKs.
 
@@ -115,7 +132,85 @@ API versions are configurable. Current defaults are Google Ads `v24`, Meta `v25.
 Want agents querying live mid-analysis instead of working from a periodic pull? That needs a real MCP
 server. The fetch layer is the cheaper 90% — add the server later if the interactive case justifies it.
 
-**1 MCP server** (`.mcp.json`) — Semrush, for SEO and competitor data
+**3 MCP servers** (`.mcp.json`)
+
+| Server | Purpose | Auth |
+| --- | --- | --- |
+| `Semrush` | SEO and competitor data | connector settings |
+| `apollo` | Prospect sourcing and contact enrichment | OAuth in your own Apollo account — **no API key to store** |
+| `google-workspace` | Gmail send, Google Forms create and read | your own Google OAuth client |
+
+The plugin ships **connectors, never credentials or credits**. Apollo credits bill to your own
+plan. `google-workspace` runs [`taylorwilsdon/google_workspace_mcp`](https://github.com/taylorwilsdon/google_workspace_mcp)
+via `uvx`, so `uv` must be installed for the outbound pipeline — it is the only server that
+covers Gmail send, Forms creation and Forms responses together. Google's own Gmail MCP server
+creates drafts but cannot send, and there is no official Forms server at all.
+
+**The server key `google-workspace` is load-bearing.** The second outbound guardrail's matcher is
+keyed to it. Renaming it does not break sending; it removes a safety layer, silently.
+
+## Outbound lead generation
+
+The one part of this plugin that transmits to a stranger.
+
+```
+Apollo search (free) → filter → enrich within a credit cap → Google Form created per campaign
+    → cold email, one recipient per call, through the send gate
+    → responses polled from the Forms API → SIFT scores them
+    → qualified: agency → onboard-client, client → clients/<slug>/leads.csv + lead metrics
+```
+
+State lives in `<workspace>/pipeline/`. Every campaign has an `owner`: `agency` (prospecting for
+your own new clients) or a client slug (prospecting for theirs).
+
+### The caps are enforced by a script, not by instructions
+
+This is the design decision that matters. Everywhere else in this plugin a rule is a sentence in a
+skill, which is fine when the worst case is a bad recommendation in a markdown file. Cold email
+leaves the building and cannot be recalled.
+
+A model can lose an instruction to context truncation, be argued out of it, or be steered by text
+sitting inside a lead record it was asked to process. So every limit lives in
+`scripts/pipeline/send-gate.py`, a `PreToolUse` command hook that exits non-zero — the one
+mechanism a model cannot talk past, because the harness discards the call before the tool runs.
+
+Enforced deterministically: the kill switch, the master enable, per-campaign daily and total send
+caps, an agency-wide daily cap, the suppression list, domain allow/block policy, one-touch-per-lead
+dedupe across every campaign forever, the presence of an unsubscribe link and a postal address in
+the body, the dry-run flag, and the Apollo enrichment cap. `send-log.csv` is the ledger and the
+gate is its only writer, so no agent can inflate its own allowance.
+
+**The honest ceiling:** anyone who edits `hooks/hooks.json` disables the gate. No plugin can
+prevent that. What this prevents is the realistic threat — a confused, over-eager, or
+prompt-injected model.
+
+### Turning it on
+
+Ships `enabled: false` and `dry_run: true`. Install it, walk away, and it sends exactly zero email.
+
+```bash
+python3 <plugin>/scripts/pipeline/pipeline-init.py <workspace>
+# fill in sender_identity in pipeline/pipeline-config.json:
+#   from_address, a real physical_address, and unsubscribe_url_base.
+#   The gate refuses to send a body missing the last two.
+python3 <plugin>/scripts/pipeline/pipeline-init.py <workspace> \
+    --campaign saas-founders --owner agency --per-day 40 --total 250 --enrich 250
+```
+
+Then run the whole loop in dry run and read the result before going live. Going live is two
+deliberate edits: `enabled: true` in `pipeline-config.json` **and** `dry_run: false` in
+`campaign.json`.
+
+**Kill switch:** `touch <workspace>/pipeline/HALT`. Stops every send immediately, mid-loop,
+whatever any config says.
+
+### Before you send to anyone
+
+Cold outreach is regulated and the rules differ by jurisdiction. CAN-SPAM (US) requires accurate
+headers, a working opt-out and a physical address — the gate enforces the last two mechanically.
+GDPR and PECR (UK/EU) are stricter and largely turn on legitimate interest and B2B context. This
+plugin gives you the mechanism, not legal advice or compliance. Check what applies to the people
+you are contacting.
 
 ## Cost control
 
@@ -265,8 +360,29 @@ channel logic. The agents are plain markdown; changing a threshold means editing
   presenting speculation as tactics.
 - Portfolio metrics are unreliable below roughly twenty clients. The review says so rather than
   extrapolating.
+- **The send gate can be disabled by editing `hooks/hooks.json`.** No plugin can prevent its owner
+  from doing that. The gate defends against a confused or prompt-injected model, not a determined
+  human.
+- **Outbound depends on a community MCP server.** Gmail send and Forms creation come from
+  `taylorwilsdon/google_workspace_mcp`, not from Google. If it changes or stalls, the fallback is
+  building one form by hand in the Forms UI and pasting the ids into `campaign.json`. Requires
+  `uv` — the "no installs" rule holds for the `scripts/` layer, not for that server.
+- **Apollo credits are consumed on enrichment**, on the operator's own plan. Search is free of
+  email credits; revealing an address is not. Whether Apollo's free tier grants API/MCP access at
+  all is not stated in their docs — verify against your own account before planning around it.
+- **Unsubscribe needs somewhere to point.** The gate requires an opt-out string in every body, but
+  the plugin hosts nothing. Either point `unsubscribe_url_base` at a page you run, or use a
+  `mailto:` opt-out and add replies to `suppression.csv` yourself.
+- The prospecting pipeline has been verified against synthetic data end to end. It has **not** yet
+  been run against live Apollo and Gmail — do the dry-run pass on a small campaign first.
 
 ## Version
+
+0.7.0 — added the outbound lead-generation pipeline: SCOUT sources prospects from Apollo and runs
+metered cold outreach, SIFT scores the form responses, and qualified leads route into
+`onboard-client` or the client's lead metrics. Send caps, suppression, dedupe and the kill switch
+are enforced by `send-gate.py`, a PreToolUse hook script, rather than by agent instructions.
+Disabled and in dry run by default.
 
 0.6.0 — added an interactive setup wizard, OS credential store support (macOS Keychain, Windows
 DPAPI, Linux libsecret), and `STORAGE.md` with tiered guidance for shipping to other agencies.

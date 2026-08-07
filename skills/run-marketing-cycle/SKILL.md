@@ -24,6 +24,28 @@ do not skip them.
 The sequence matters. Channel agents must run before APEX, because APEX reconciles their briefs.
 CANVAS runs after the channel agents, because it works from their creative requests.
 
+**0. Harvest prospecting responses.** If the client owns any outbound campaign, do this before
+anything else — a lead that sat unread for a week is the most expensive thing in this workflow.
+
+Look for campaign folders under `pipeline/campaigns/` whose `campaign.json` has
+`owner == <slug>` and status `sending` or `complete`. For each, poll the Forms API from
+`last_response_pull.index` onward — never the whole form — and pipe the raw result in:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/pipeline/ingest-responses.py" <workspace>/pipeline/campaigns/<id>
+```
+
+If it reports `new: 0`, say so in one line and move on. Otherwise dispatch `sift-lead-qualifier`
+for that campaign, then refresh the digest and the lead metrics:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/pipeline/digest-pipeline.py" \
+    <workspace>/pipeline/campaigns/<id> --write-metrics <workspace>/clients/<slug> --period YYYY-MM
+```
+
+Skip this stage entirely for a client with no campaigns. Agency-owned campaigns are harvested by
+`agency-portfolio-review`, not here.
+
 **1. Preflight — check the data, then digest it.** Expect fresh CSVs to already be in
 `clients/<slug>/data/`, put there by a scheduled fetch running on the operator's own machine. Do not
 run `fetch-all.py` from this session: this shell is an isolated VM without the operator's environment
@@ -81,7 +103,9 @@ actually moves; `sonnet` on weekly checks that usually confirm nothing changed.
 
 **6. Reconcile and write state.** Update `budget.json` with APEX's allocation if it passed the
 gates. Append every action to `activity-log.md`. Move every gated item into `approvals.md`.
-Update the client's row in `portfolio/roster.csv`.
+Update the client's row in `portfolio/roster.csv`. If stage 0 produced qualified leads, confirm
+they landed in `clients/<slug>/leads.csv` and that the `leads`, `qualified_leads` and
+`cost_per_qualified_lead` columns in this period's metrics snapshot were written.
 
 **7. Report to the user.** In chat, give a short summary: the verdict, the two or three decisions
 that matter, and the approvals waiting on them. Link the brief files. Do not paste whole briefs
@@ -126,6 +150,8 @@ failure mode that ends client relationships.
 ## Cost discipline
 
 - Never `Read` a file in `data/`. The digest script exists for this.
+- Never `Read` `responses.csv`, `leads.csv` or `contacted.csv` either. SIFT reads the new response
+  rows only; everyone else reads `campaign-context.md`.
 - Each agent reads `cycle-context.md`, not the whole workspace. Nine agents reading the same five
   files is paying nine times for one thing.
 - Read only the current cycle's briefs. History stays on disk.

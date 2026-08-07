@@ -15,6 +15,23 @@ Run a five-step intake, then create the client workspace and produce a first-90-
 
 Load `advert360-core` first for the workspace conventions. Do not invent a folder layout.
 
+## Onboarding from a qualified prospecting response
+
+If this client came from an agency-owned outbound campaign, SIFT has already collected part of
+Step 1. Read their row in the campaign's `responses.csv` and `scored.csv` first.
+
+The form supplies `company`, `website`, `primary_goal`, `budget_band`, `timeline`,
+`current_channels` and `decision_role`. `primary_goal` uses the same four values as `profile.md`,
+so it drops straight in.
+
+**Confirm these rather than assuming them, and confirm them rather than re-asking.** "You
+mentioned leads as the main goal and roughly $5–15k a month — still right?" respects the two
+minutes they already gave you and catches the case where a form was filled in by someone junior.
+Then ask only for what the form does not cover: competitors, geography, AOV or ACV, and brand
+voice.
+
+Everything else below applies unchanged.
+
 ## Step 1 — Business profile
 
 Gather, asking in one batch rather than one question at a time:
@@ -98,6 +115,11 @@ Record the mode and any client-specific approval overrides in `plan.md`.
 
 Create the full directory structure and write `profile.md`, `plan.md`, `budget.json`, an empty
 `activity-log.md`, and an empty `approvals.md`. Add a row to `portfolio/roster.csv`.
+
+**Then append the client's domain to `pipeline/suppression.csv`** with
+`entry_type=domain`, `reason=existing_client`, if the outbound pipeline exists in this workspace.
+One line, and it is the only thing preventing a future prospecting campaign from cold-emailing
+your own client. That mistake is not recoverable by apologising.
 
 Then produce `clients/<slug>/briefs/onboarding-plan-<YYYY-MM-DD>.md` covering:
 

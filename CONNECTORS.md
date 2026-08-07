@@ -27,12 +27,33 @@ in this plugin is written to work either way.
 | CMS / website      | `~~cms`              | — (file ingest)   | WordPress, Shopify, Webflow, HubSpot               | NOVA, CANVAS       |
 | Billing            | `~~billing`          | — (file ingest)   | Stripe, Chargebee, QuickBooks                      | Portfolio review   |
 | Team chat          | `~~chat`             | — (optional)      | Slack, Microsoft Teams, Google Chat                | Alerts, digests    |
+| Prospect data      | `~~prospect data`    | Apollo            | Clay, Lusha, Cognism                               | SCOUT              |
+| Outbound mailbox   | `~~outbound mailbox` | Gmail (Workspace) | Any MCP server exposing a send tool                | SCOUT              |
+| Form & responses   | `~~form responses`   | Google Forms      | Typeform, Tally                                    | SCOUT, SIFT        |
 
 ## What is actually connectable today
 
 **Semrush ships wired up.** It is included in this plugin's MCP config and gives NOVA and
 PRISM live keyword, competitor, backlink, and organic research data. Connect it in your
 connector settings and it works immediately.
+
+**Apollo ships wired up too, and needs no key.** The official MCP server at
+`https://mcp.apollo.io/mcp` uses OAuth, so there is no credential for this plugin to store or
+leak. You authenticate with your own Apollo account and every credit consumed bills to your plan.
+Search is free of email credits; revealing an address is not, which is why enrichment has its own
+cap.
+
+**Google Workspace you run yourself.** `google-workspace` launches
+`taylorwilsdon/google_workspace_mcp` via `uvx`, using OAuth client credentials you supply through
+the plugin's `userConfig` prompts (stored in Claude Code's secure storage, not in `settings.json`).
+It is the only server covering Gmail send, Forms creation and Forms responses together — Google's
+own Gmail MCP server can create drafts but cannot send, and there is no official Forms server.
+This means `uv` must be installed.
+
+> **Do not rename the `google-workspace` server key.** The second outbound guardrail in
+> `hooks/hooks.json` matches on it. Renaming it will not break sending — it will silently remove a
+> safety layer, which is worse. The deterministic send gate matches on `mcp__.*` and is unaffected,
+> by design.
 
 **The ad platforms are not available as connectors.** There is no Google Ads, Meta Ads,
 TikTok Ads, LinkedIn Ads, GA4, or Search Console MCP server in the directory at time of
