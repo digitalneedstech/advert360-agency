@@ -133,3 +133,39 @@ the expected columns exist. Four out of five times the cause is a filename or a 
 Update the connector map in `agency.md` and write the per-client data source table into each
 `profile.md` under `## Data sources`, recording who provides each export and on what cadence.
 Unowned exports stop arriving.
+
+## Outbound connectors — Apollo and Google
+
+Only needed for the prospecting pipeline. Skip entirely if the agency does not run outbound.
+
+**Apollo** needs no credential. The official server at `https://mcp.apollo.io/mcp` uses OAuth, so
+the operator authorises with their own account in the browser and every credit consumed bills to
+their plan. Verify with a small people search — search is free of email credits, revealing an
+address is not.
+
+**Google Workspace** is the hard one, and it is the step where non-technical operators give up.
+It needs `uv` installed and an OAuth client from the operator's own Google Cloud project, because
+Google requires that for any app that sends mail on their behalf. README steps 9a–9f walk it
+through click by click, with a troubleshooting table for the five errors people actually hit.
+
+**Walk them through it one instruction at a time.** Do not paste all six sub-steps at once. Ask
+them to confirm each before moving on, tell them what they should be seeing on screen, and decode
+the error rather than restating the step. The two failures that account for most of them:
+
+- *"Access blocked: … has not completed verification"* — they are not a test user on their own
+  app. README 9d step 5.
+- Mail sends from the wrong address — they were signed into the wrong Google account at 9b. The
+  account they create the project under is the account that sends.
+
+Then check the whole thing in one shot:
+
+```bash
+sh "${CLAUDE_PLUGIN_ROOT}/scripts/pipeline/run.sh" check-setup.py <workspace>
+```
+
+It is read-only and reports prerequisites, unfilled config placeholders, suppression coverage, and
+whether anything can currently send. Read its output back to the operator rather than making them
+interpret it. It cannot verify Google sign-in — that proves itself on first use.
+
+Leave `enabled: false` until a dry-run campaign has been reviewed end to end. Never set it to true
+to unblock a task.

@@ -30,8 +30,8 @@ For each campaign folder under `pipeline/campaigns/` with `owner: "agency"` and 
 or `complete`, poll the Forms API from `last_response_pull.index` onward and pipe the result in:
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/pipeline/ingest-responses.py" <workspace>/pipeline/campaigns/<id>
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/pipeline/digest-pipeline.py" <workspace>/pipeline/campaigns/<id>
+sh "${CLAUDE_PLUGIN_ROOT}/scripts/pipeline/run.sh" ingest-responses.py <workspace>/pipeline/campaigns/<id>
+sh "${CLAUDE_PLUGIN_ROOT}/scripts/pipeline/run.sh" digest-pipeline.py <workspace>/pipeline/campaigns/<id>
 ```
 
 Dispatch `sift-lead-qualifier` only if there are new rows. Qualified responses route to

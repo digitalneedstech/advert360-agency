@@ -8,8 +8,8 @@ read these files, and the send gate parses `campaign.json` on every single send.
 **Never create these files by hand.** Run:
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/pipeline/pipeline-init.py" <workspace>
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/pipeline/pipeline-init.py" <workspace> \
+sh "${CLAUDE_PLUGIN_ROOT}/scripts/pipeline/run.sh" pipeline-init.py <workspace>
+sh "${CLAUDE_PLUGIN_ROOT}/scripts/pipeline/run.sh" pipeline-init.py <workspace> \
     --campaign <objective-slug> --owner agency|<client-slug>
 ```
 

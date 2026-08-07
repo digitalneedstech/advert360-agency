@@ -33,27 +33,51 @@ Three things you must never do, and would be blocked for attempting anyway:
 - Write to `pipeline/send-log.csv`. The gate is its only writer; that is what makes it a ledger
   rather than a number an agent can adjust.
 
-## Prerequisites
+## Run the scripts yourself — never hand the operator a terminal command
 
-Outbound needs two connectors the operator brings themselves. **This plugin ships connectors,
-never credentials or credits** — Apollo credits bill to the operator's own plan.
+Every command in this skill is one **you** run with Bash. The operator asked for a campaign, not
+for homework. Do not print a command and tell them to run it; run it, then tell them what happened.
 
-- **Apollo** via its official MCP server. OAuth, no API key. If it is not connected, say so
-  plainly — "outbound prospecting needs an Apollo account connected; see `connect-data-sources`"
-  — and stop. Do not half-run a campaign.
-- **Google Workspace** via the `google-workspace` MCP server, for Gmail send and Google Forms.
-
-Then scaffold the pipeline once per workspace:
+Always go through the runner, never `python3 <script>` directly:
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/pipeline/pipeline-init.py" <workspace>
+sh "${CLAUDE_PLUGIN_ROOT}/scripts/pipeline/run.sh" <script.py> [args...]
 ```
 
-This creates `pipeline/` with sending **disabled**. Fill in `sender_identity` in
-`pipeline-config.json` — the from-address, a real postal address, and an unsubscribe URL. The gate
-refuses to send without all three.
+`run.sh` finds an interpreter that actually executes. Calling `python3` directly is a real bug on
+Windows, where that name is often the Microsoft Store alias stub: it resolves on PATH, prints
+"Python was not found", and exits non-zero without running anything. You would then report a
+failure to an operator whose Python is installed and fine.
 
-## Decide the owner first
+## Step 0 — preflight. Every time, before anything else.
+
+```bash
+sh "${CLAUDE_PLUGIN_ROOT}/scripts/pipeline/run.sh" check-setup.py <workspace>
+```
+
+Read-only, takes a second, and reports exactly what is missing or half-done. Run it at the start of
+every prospecting request, including ones that only source leads. Setup drifts — a config gets
+edited, a kill switch gets left on — and finding out mid-loop wastes the operator's Apollo credits.
+
+**If it reports failures, resolve them before going further.** Translate the output into plain
+language, and where you can act, act rather than delegating back:
+
+| Reported | What you do |
+| --- | --- |
+| Pipeline not set up | Run `pipeline-init.py <workspace>` yourself. Do not ask them to. |
+| Sender identity has placeholders | Ask for the three values in one message — sending address, postal address, unsubscribe URL — then write them into `pipeline-config.json` yourself. Explain that the last two are legally required and that the gate enforces them mechanically. |
+| Suppression list empty but clients exist | Read `portfolio/roster.csv`, append every client domain with `reason=existing_client`, and say you did it. One line of prevention against an unrecoverable mistake. |
+| No working Python, or uv missing | You cannot fix these. Give the exact fix from README steps 1 and 9a, and stop. |
+| Kill switch engaged | Report it and ask. Never remove it yourself. |
+
+Never set `enabled: true` to get past this check. That is the operator's decision and it belongs to
+a moment when they are paying attention, not to the middle of a task.
+
+If Apollo is not connected, say so plainly — "outbound needs an Apollo account connected; it is
+OAuth, so there is no key to hunt for" — point at `connect-data-sources`, and stop. Do not half-run
+a campaign.
+
+## Decide the owner, then create the campaign
 
 Every campaign belongs to `agency` or to one client slug, and the choice changes what the form
 asks and where a qualified lead goes. Ask if it is not obvious; do not guess.
@@ -62,13 +86,21 @@ asks and where a qualified lead goes. Ask if it is not obvious; do not guess.
   qualified responses feed `onboard-client`. Available regardless of tier.
 - **`<client-slug>`** — finding leads for a client, against the ICP in their `profile.md`.
   Qualified responses land in `clients/<slug>/leads.csv` and populate the lead columns in their
-  metrics snapshot. Requires SCALE or AGENCY tier.
+  metrics snapshot. Requires SCALE or AGENCY tier — check `plan.md` before offering it.
+
+Then create it yourself. **Propose the caps rather than defaulting to them, and start small on a
+first campaign** — 50 total at 20 a day. The first run tests the machinery, not the market. Say so:
+an operator who blasts 250 cold emails on day one and gets their domain flagged does not get a
+second attempt.
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/pipeline/pipeline-init.py" <workspace> \
+sh "${CLAUDE_PLUGIN_ROOT}/scripts/pipeline/run.sh" pipeline-init.py <workspace> \
     --campaign <objective-slug> --owner agency|<client-slug> \
     --per-day 40 --total 250 --enrich 250
 ```
+
+The script prints JSON including the derived `campaign_id`. Read the id from that output rather
+than constructing it yourself, then write the `objective` into `campaign.json`.
 
 ## Lifecycle
 

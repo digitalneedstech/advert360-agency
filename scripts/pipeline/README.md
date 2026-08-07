@@ -11,6 +11,8 @@ judgement.
 | `pipeline-init.py` | Scaffolds `pipeline/` and individual campaigns with correct headers and safe defaults. | operator, `run-prospecting-campaign` |
 | `digest-pipeline.py` | Reduces the campaign CSVs to `campaign-context.md`. `--write-metrics` upserts lead columns into a client's metrics snapshot. | cycle stage 0, SIFT |
 | `ingest-responses.py` | Watermarked, deduped ingest of Forms API responses from stdin. | cycle stage 0 |
+| `check-setup.py` | Read-only readiness report in plain language: prerequisites, config placeholders, suppression, and whether anything can currently send. | operator |
+| `test-send-gate.py` | 22 acceptance cases for the gate. Run after any change to it. | operator, CI |
 
 ## send-gate.py
 

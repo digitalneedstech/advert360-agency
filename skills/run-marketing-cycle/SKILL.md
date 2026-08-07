@@ -32,14 +32,14 @@ Look for campaign folders under `pipeline/campaigns/` whose `campaign.json` has
 `last_response_pull.index` onward — never the whole form — and pipe the raw result in:
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/pipeline/ingest-responses.py" <workspace>/pipeline/campaigns/<id>
+sh "${CLAUDE_PLUGIN_ROOT}/scripts/pipeline/run.sh" ingest-responses.py <workspace>/pipeline/campaigns/<id>
 ```
 
 If it reports `new: 0`, say so in one line and move on. Otherwise dispatch `sift-lead-qualifier`
 for that campaign, then refresh the digest and the lead metrics:
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/pipeline/digest-pipeline.py" \
+sh "${CLAUDE_PLUGIN_ROOT}/scripts/pipeline/run.sh" digest-pipeline.py \
     <workspace>/pipeline/campaigns/<id> --write-metrics <workspace>/clients/<slug> --period YYYY-MM
 ```
 

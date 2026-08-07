@@ -342,6 +342,13 @@ Friday. This creates scheduled tasks in Cowork. Scheduling is per-user and canno
 
 Roughly 30 minutes, most of it waiting on Google's OAuth consent screen. Do it once per machine.
 
+> **You only need a terminal for step 9a.** Steps 10–12 are things Claude does for you — the
+> commands are shown so you know what is happening, not because you have to type them. Just say
+> *"set up the outbound pipeline"* and it runs them, reads the output, and fixes what it can.
+>
+> Steps 8 and 9 are the exception: those need **you** signed into Apollo and Google as yourself.
+> No tool can do that part on your behalf.
+
 ### 8. Connect Apollo
 
 Nothing to configure — the official server at `https://mcp.apollo.io/mcp` is already in `.mcp.json`
@@ -353,68 +360,193 @@ Verify with: *"search Apollo for 5 marketing directors at UK SaaS companies."*
 
 ### 9. Install `uv` and set up Google
 
-Gmail-send and Forms-create come from a community server that runs via `uvx`:
+> **This is the hardest step in the whole plugin, and you only do it once.** Budget 20 minutes.
+> Nothing here is dangerous, nothing costs money, and nothing can go permanently wrong — if you
+> get lost you can delete the Google project and start again.
+>
+> **The easy option: let Claude walk you through it.** Paste this into Claude Code:
+>
+> *"Walk me through step 9 of the ADVERT360 README one instruction at a time. I'm not technical.
+> Wait for me to say done before each next step, and tell me exactly what I should be seeing on
+> screen."*
+>
+> It can't click for you — Google requires you to be signed in as yourself — but it will keep you
+> on track and decode the error messages, which is where most people give up.
 
-```bash
-# macOS / Linux
-curl -LsSf https://astral.sh/uv/install.sh | sh
-# Windows
+#### 9a. Install `uv` (2 minutes)
+
+`uv` is a small tool that runs the Google connector. You need a **terminal**:
+
+- **Windows:** press `Win`, type `powershell`, press Enter.
+- **Mac:** press `Cmd + Space`, type `terminal`, press Enter.
+
+Copy the line for your system, paste it in, press Enter, wait for it to finish:
+
+```powershell
+# Windows (PowerShell)
 powershell -c "irm https://astral.sh/uv/install.ps1 | iex"
 ```
 
-Then create an OAuth client in your own Google Cloud project:
+```bash
+# Mac / Linux
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
 
-1. [console.cloud.google.com](https://console.cloud.google.com) → new project.
-2. **APIs & Services → Library** → enable **Gmail API** and **Google Forms API**.
-3. **OAuth consent screen** → External → add yourself as a test user.
-4. **Credentials → Create credentials → OAuth client ID → Desktop app.**
-5. Copy the client ID and secret.
+**Now close the terminal and open a new one** — this matters, the new tool isn't visible in the
+old window. Check it worked:
 
-Claude Code prompts for both when you enable the plugin and stores them in secure storage, not in
-`settings.json`. Scopes needed: `gmail.send`, `forms.body`, `forms.responses.readonly`.
+```
+uv --version
+```
+
+A version number like `uv 0.5.11` means you're done. `command not found` means restart your
+computer and try that check again.
+
+#### 9b. Create a Google project (5 minutes)
+
+You are creating a private app that only you will ever use. This is how Google requires *any*
+program to get permission to send mail on your behalf — there is no way around it.
+
+1. Go to **[console.cloud.google.com](https://console.cloud.google.com)** and sign in with the
+   Google account **you want the emails to be sent from**. Getting this wrong is the single most
+   common mistake — if you want mail from `growth@youragency.com`, sign in as that account.
+2. If it's your first time, accept the terms. You may be offered a free trial with billing —
+   **you do not need it. Skip it.** Nothing here costs money.
+3. At the very top, click the **project dropdown** (it says "Select a project"), then
+   **New Project**.
+4. Name it `advert360-outbound`. Leave everything else. Click **Create**, wait ~10 seconds.
+5. Click the project dropdown again and **select the project you just made.** If you skip this
+   you'll spend the next five minutes configuring the wrong project.
+
+#### 9c. Turn on the two APIs (3 minutes)
+
+"Enabling an API" just means telling Google which of its services your app may use.
+
+1. In the search bar at the top, type **`Gmail API`** and click the result.
+2. Click the blue **Enable** button. Wait for it.
+3. Search **`Google Forms API`**, click it, click **Enable**.
+
+That's both. If a button says **Manage** instead of **Enable**, it's already on — move on.
+
+#### 9d. Fill in the consent screen (5 minutes)
+
+This is the "App X wants access to your Google account" page you'll see later. You're writing it
+for yourself.
+
+1. Left menu → **APIs & Services** → **OAuth consent screen**.
+2. Choose **External**, click **Create**. (**Internal** only exists if you pay for Google
+   Workspace; either is fine, and Internal skips the test-user step below.)
+3. Fill only the required fields — app name `ADVERT360`, and your own email for both the support
+   email and the developer contact. Ignore everything else. **Save and Continue.**
+4. On the **Scopes** screen, change nothing. **Save and Continue.**
+5. On **Test users**, click **+ Add Users**, type **your own email address**, press Enter, click
+   **Add**. **Save and Continue.**
+
+> **Do not skip step 5.** If you do, Google shows *"Access blocked: ADVERT360 has not completed
+> the verification process"* when you try to connect, and it looks like everything is broken.
+> It isn't — you just aren't on your own guest list.
+
+You do **not** need to "Publish" the app or submit it for verification. It's a private tool.
+
+#### 9e. Create the credentials (3 minutes)
+
+1. Left menu → **APIs & Services** → **Credentials**.
+2. **+ Create Credentials** (top) → **OAuth client ID**.
+3. **Application type: Desktop app.** Name it `advert360`. Click **Create**.
+4. A box pops up with **Client ID** and **Client secret**. Copy both somewhere safe for the next
+   sixty seconds — a scratch note is fine, you'll paste them immediately.
+
+The Client ID looks like `1234567890-abcdefg.apps.googleusercontent.com`.
+The secret looks like `GOCSPX-AbC123...`.
+
+**Treat the secret like a password.** Don't paste it into a chat message, a document, or a git
+repository.
+
+#### 9f. Give them to Claude Code
+
+When you enable the plugin, Claude Code prompts you for `GOOGLE_OAUTH_CLIENT_ID` and
+`GOOGLE_OAUTH_CLIENT_SECRET`. Paste each one in. They go into Claude Code's **secure storage** —
+not into `settings.json`, and not into this repo. The input is masked.
+
+The first time SCOUT actually uses Google, a browser window opens asking you to approve access.
+Approve it once. If you see the "unverified app" warning, click **Advanced → Go to ADVERT360
+(unsafe)** — that wording is Google's blanket warning for any app it hasn't formally reviewed,
+which includes every private tool anybody builds for themselves.
+
+#### When it goes wrong
+
+| What you see | What it means | Fix |
+| --- | --- | --- |
+| *"Access blocked: … has not completed verification"* | You aren't a test user on your own app | 9d step 5 — add your email under Test users |
+| *"Error 400: redirect_uri_mismatch"* | You picked the wrong application type | 9e — delete the credential, create a new one as **Desktop app** |
+| *"Gmail API has not been used in project…"* | API not enabled, or you enabled it in a different project | 9c — check the project dropdown says `advert360-outbound` |
+| *"This app is blocked"* on a work account | Your IT admin restricts third-party apps | Use a personal Google account, or ask IT to allowlist it |
+| `uvx: command not found` | Terminal was open before `uv` installed | Close the terminal, open a new one |
+| Mail sends from the wrong address | Signed into Google as the wrong account in 9b | Sign out, redo 9b as the sending account |
 
 > Keep the server key named exactly `google-workspace`. The second outbound guardrail matches on
 > it. Renaming it does not break sending — it silently removes a safety layer.
 
-### 10. Scaffold the pipeline
+### 10–12. The rest: just ask
 
-```bash
-python3 <plugin>/scripts/pipeline/pipeline-init.py <workspace>
+> **Say:** *"Set up the outbound pipeline."*
+
+Claude runs the remaining setup, reads the results, and fixes what it can. You do not need a
+terminal for any of it. Concretely it will:
+
+**Scaffold the pipeline** — creates `<workspace>/pipeline/` with sending **disabled**.
+
+**Ask you for three values** and write them in itself:
+
+| It asks for | Example |
+| --- | --- |
+| The address you send from | `growth@youragency.com` |
+| Your real postal address | `Your Agency Ltd, 12 Example Street, Manchester M1 1AA` |
+| An unsubscribe link | `https://youragency.com/unsubscribe/` |
+
+The last two are **legally required** in cold commercial email, and the gate refuses any message
+whose body does not contain both strings verbatim. No unsubscribe page? Use
+`mailto:unsubscribe@youragency.com` and add replies to the suppression list as they come in.
+
+**Suppress your existing clients** — it reads `portfolio/roster.csv` and adds every client domain
+to the do-not-contact list. Cold-emailing your own client is the one mistake here you cannot
+apologise your way out of, and this is the single line that prevents it. New clients are added
+automatically by `onboard-client` from now on.
+
+**Check the result** — a readiness report in plain language:
+
+```
+[ ok ] Python found and runs (`python`)
+[ ok ] uv installed (runs the Google connector)
+[FAIL] Sender identity still has placeholders: physical_address
+         Edit pipeline/pipeline-config.json (README step 10). ...
+------------------------------------------------------------
+SENDING: OFF. `enabled` is false in pipeline-config.json - the shipped default.
 ```
 
-Creates `<workspace>/pipeline/` with sending **disabled**. Now open
-`pipeline/pipeline-config.json` and replace the three `TODO` values under `sender_identity`:
+Ask *"is my outbound setup ready?"* any time you are unsure what state things are in. It is
+read-only and always safe to run. The one thing it cannot check is Google sign-in — that proves
+itself the first time SCOUT uses it.
 
-```json
-"sender_identity": {
-  "from_name": "Your Agency",
-  "from_address": "growth@youragency.com",
-  "physical_address": "Your Agency Ltd, 12 Example Street, Manchester M1 1AA",
-  "unsubscribe_url_base": "https://youragency.com/unsubscribe/"
-}
-```
-
-The last two are **legally required** in cold commercial email and the gate refuses any message
-whose body does not contain both strings verbatim. If you host no unsubscribe page, use
-`mailto:unsubscribe@youragency.com` and add replies to `suppression.csv` yourself.
-
-### 11. Suppress your existing clients — do this before anything else
+<details>
+<summary>Prefer to run these yourself?</summary>
 
 ```bash
-# one line per client domain, plus your own
-printf 'bloomskincare.com,domain,existing_client,manual,%s,setup\n' "$(date +%F)" \
-  >> <workspace>/pipeline/suppression.csv
+sh <plugin>/scripts/pipeline/run.sh pipeline-init.py <workspace>
+# edit pipeline/pipeline-config.json -> sender_identity
+sh <plugin>/scripts/pipeline/run.sh check-setup.py <workspace>
 ```
 
-Cold-emailing your own client is the one mistake here you cannot apologise your way out of.
-`onboard-client` adds new clients automatically from now on; existing ones need this once.
+Use `run.sh` rather than calling `python3` directly — it finds an interpreter that actually works,
+which matters on Windows where `python3` is often the Store stub.
 
-### 12. Verify the safety gate actually fires
+</details>
 
-Do not skip this. A gate that has stopped working looks exactly like a well-behaved agent.
+**Then verify the safety gate itself fires.** Do not skip this: a gate that has stopped working
+looks exactly like a well-behaved agent.
 
 ```bash
-python3 <plugin>/scripts/pipeline/test-send-gate.py     # expect 22/22 passed
+sh <plugin>/scripts/pipeline/run.sh test-send-gate.py     # expect 22/22 passed
 ```
 
 Then the live check — with the kill switch on, ask Claude to send a prospecting email and confirm
@@ -437,22 +569,22 @@ rm <workspace>/pipeline/HALT
 
 ### Runbook B: your first outbound campaign
 
-Do this once in dry run before you ever send for real.
+Every step is a sentence you say. Claude runs the scripts, checks setup first, and reports back.
+Do the whole thing once in dry run before you ever send for real.
 
 **1. Create the campaign.**
 
-```bash
-python3 <plugin>/scripts/pipeline/pipeline-init.py <workspace> \
-    --campaign saas-founders --owner agency \
-    --per-day 20 --total 50 --enrich 50
-```
+> *"Start an outbound campaign to find SaaS founders in the UK. Keep it small for a first run."*
 
-Start small — 50 leads, 20 a day. You are testing the machine, not running a campaign.
+Claude checks your setup, asks whether this is for the agency or a client, proposes caps, and
+creates it. On a first campaign it will suggest **50 total at 20 a day** — you are testing the
+machine, not running a campaign.
 
-`--owner agency` finds clients for *you*. `--owner bloom-skincare` finds leads for *them*.
+Say *"for the agency"* to find clients for **you**, or *"for bloom-skincare"* to find leads for
+**them**.
 
-**2. Source the list.** *"Source leads for the saas-founders campaign."* SCOUT queries Apollo and
-writes `leads.csv`. Free — no email credits yet. Expect a count back, not a list.
+**2. Source the list.** *"Source the leads."* SCOUT queries Apollo and writes `leads.csv`. Free —
+no email credits yet. Expect a count back, not a list.
 
 **3. Enrich.** *"Enrich the qualified survivors."* SCOUT filters on free fields, drops anything
 suppressed, tells you how many it is about to enrich, then reveals work emails only. **This spends
@@ -465,31 +597,29 @@ ids recorded into `campaign.json`.
 artefact a stranger will judge your agency on, and it is the step most worth your ten minutes.
 
 **6. Dry run the whole thing.** *"Start sending."* Every attempt returns `blocked_dry_run` and
-nothing is transmitted. Check the result:
+nothing is transmitted. Then *"how did the dry run look?"* — Claude regenerates the digest and
+reports it. Check: did every merge field resolve, is the footer present, are the counts sensible?
 
-```bash
-python3 <plugin>/scripts/pipeline/digest-pipeline.py \
-    <workspace>/pipeline/campaigns/2026-08-agency-saas-founders
-```
+**7. Go live.** *"Everything looks right — take this campaign live."*
 
-Read `campaign-context.md`. Merge fields all resolved? Footer present? Counts sensible?
-
-**7. Go live — two deliberate edits.** Neither should ever be made to unblock a task:
+Claude will confirm with you before making the two edits, because this is the moment real email
+starts reaching real people:
 
 ```
-pipeline/pipeline-config.json    "enabled": true
+pipeline/pipeline-config.json            "enabled": true
 pipeline/campaigns/<id>/campaign.json    "dry_run": false
 ```
 
-Send to **one address you own first**. Confirm it arrives, looks right, and that a second attempt
+**Send to one address you own first.** Confirm it arrives, reads well, and that a second attempt
 to the same person is refused by the dedupe rule. Then let the loop run.
 
-**8. Harvest.** Responses arrive automatically at stage 0 of the next cycle
-(`run-marketing-cycle` for client campaigns, `agency-portfolio-review` for agency ones). SIFT
-scores them; qualified agency leads route to `onboard-client`, qualified client leads to
+**8. Harvest.** Nothing to do — responses are collected automatically at the start of your next
+cycle (`run-marketing-cycle` for client campaigns, `agency-portfolio-review` for agency ones).
+SIFT scores them; qualified agency leads route to `onboard-client`, qualified client leads to
 `clients/<slug>/leads.csv`.
 
-**Stop everything, instantly, at any point:**
+**Stop everything, instantly, at any point:** say *"halt all outbound"*, or create the file
+yourself:
 
 ```bash
 touch <workspace>/pipeline/HALT
@@ -522,8 +652,11 @@ Trigger by asking in plain language:
 - "Build the monthly report for RushFit" → `client-report`
 - "How is the agency doing? Which clients are at risk?" → `agency-portfolio-review`
 - "Connect my accounts" → `connect-data-sources`
+- "Set up the outbound pipeline" → `run-prospecting-campaign` (scaffolds and configures it for you)
+- "Is my outbound setup ready?" → runs the readiness check and explains the result
 - "Find me new clients — SaaS founders in the UK" → `run-prospecting-campaign`
 - "Which of this week's form responses are worth calling?" → `sift-lead-qualifier`
+- "Halt all outbound" → engages the kill switch
 - "Audit Bloom's Google Ads account" → `pulse-search-ads` agent directly
 
 ## Operating modes and gates
