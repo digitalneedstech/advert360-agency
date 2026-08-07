@@ -1,7 +1,7 @@
 {
   "name": "advert360-agency",
   "version": "0.7.0",
-  "description": "Run an autonomous digital marketing agency with 12 specialist AI agents across SEO, paid search, social, email, SMS, AI search, creative, and outbound lead generation. APEX orchestrates strategy and budget. SCOUT sources prospects from Apollo and runs metered cold outreach whose volume caps, suppression list and kill switch are enforced by a hook script rather than by instructions; SIFT scores the responses. Includes read-only API connectivity for Google Ads, Meta, GA4, Search Console and Klaviyo, plus a token-efficient digest pipeline so large exports never enter model context.",
+  "description": "Run an autonomous digital marketing agency with 12 specialist AI agents across SEO, paid search, social, email, SMS, AI search, creative, and outbound lead generation. APEX orchestrates strategy and budget.",
   "author": {
     "name": "Piyush Bhatia"
   },
