@@ -11,7 +11,7 @@
         "source": "github",
         "repo": "digitalneedstech/advert360-agency"
       },
-      "description": "Run an autonomous digital marketing agency with 10 specialist AI agents across SEO, paid search, social, email, SMS, AI search, and creative. APEX orchestrates strategy and budget; nine channel agents plan, draft, and report. Built for agency operators managing multiple client accounts.",
+      "description": "Run an autonomous digital marketing agency with 12 specialist AI agents across SEO, paid search, social, email, SMS, AI search, creative, and outbound lead generation. APEX orchestrates strategy and budget.",
       "version": "0.0.1",
       "author": {
         "name": "Digital needs"

@@ -21,6 +21,36 @@ Across twenty clients, reading every file in every workspace is the most expensi
 can do and it is almost never necessary. Compute what you can from `roster.csv` with a script, then
 drill into the three or four accounts that matter. Never read raw exports from any client's `data/`.
 
+## Stage 0 — harvest the agency's own prospecting responses
+
+Do this first. `run-marketing-cycle` is per-client, so agency-owned campaigns have no cycle to hang
+this on — if it does not happen here, nobody ever reads the agency's own inbound leads.
+
+For each campaign folder under `pipeline/campaigns/` with `owner: "agency"` and status `sending`
+or `complete`, poll the Forms API from `last_response_pull.index` onward and pipe the result in:
+
+```bash
+sh "${CLAUDE_PLUGIN_ROOT}/scripts/pipeline/run.sh" ingest-responses.py <workspace>/pipeline/campaigns/<id>
+sh "${CLAUDE_PLUGIN_ROOT}/scripts/pipeline/run.sh" digest-pipeline.py <workspace>/pipeline/campaigns/<id>
+```
+
+Dispatch `sift-lead-qualifier` only if there are new rows. Qualified responses route to
+`onboard-client` — these are the agency's own prospective clients, so a missed one is a missed
+client.
+
+## Pipeline health
+
+Read each campaign's `campaign-context.md` — never the CSVs. Report:
+
+- Sends this period against the remaining cap headroom
+- Response rate and qualified count, **with the sample size stated**
+- Cost per qualified lead, or "not calculated" when `cost_model.monthly_prospecting_cost` is unset
+- Suppression list growth, and any spike in unsubscribes or bounces
+- Any campaign stalled on a repeated `blocked_*` status, naming the status
+
+A campaign sitting in dry run is not a running campaign. Say so explicitly rather than reporting
+its simulated volume as pipeline.
+
 ## Revenue
 
 Compute from `roster.csv` and `plan.md`, not from memory:

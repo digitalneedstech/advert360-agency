@@ -31,14 +31,20 @@ by the user (ask once, then record it in `agency.md`).
 │       ├── cycle-context.md     Generated digest of this cycle's exports. Read this, not data/
 │       ├── activity-log.md      Append-only log, newest entry at top
 │       ├── approvals.md         Open items awaiting human sign-off
+│       ├── leads.csv            Qualified prospecting leads handed to this client
 │       ├── data/                Raw platform exports, named <source>-<YYYY-MM>.csv
 │       ├── metrics/             Monthly snapshots, metrics-<YYYY-MM>.csv
 │       ├── briefs/              Agent output, <agent>-<YYYY-MM-DD>.md
 │       ├── deliverables/        Drafts by type: seo/ email/ sms/ creative/ video/
 │       └── reports/             Finished client reports
-└── portfolio/
-    ├── roster.csv               All clients: slug, tier, fee, ROAS, churn risk, status
-    └── health-log.md            Cross-client incidents and platform issues
+├── portfolio/
+│   ├── roster.csv               All clients: slug, tier, fee, ROAS, churn risk, status
+│   └── health-log.md            Cross-client incidents and platform issues
+└── pipeline/                    Outbound prospecting. See run-prospecting-campaign.
+    ├── pipeline-config.json     Global send caps, sender identity, kill switch state
+    ├── suppression.csv          Global do-not-contact. Append-only.
+    ├── send-log.csv             Append-only send ledger. Written only by send-gate.py.
+    └── campaigns/<campaign-id>/ One folder per campaign
 ```
 
 Use kebab-case slugs derived from the business name. `Momentum Store` becomes `momentum-store`.
@@ -56,8 +62,13 @@ for a channel the client is not paying for.
 | FREE    | NOVA (limited: 5 keywords, 2 articles per month)       |
 | STARTER | APEX, NOVA, plus one paid channel of the client's choice |
 | GROWTH  | APEX, NOVA, PULSE, SPARK, ECHO, CANVAS                 |
-| SCALE   | All ten agents                                         |
-| AGENCY  | All ten, white-label, unlimited client slots            |
+| SCALE   | All twelve agents, including SCOUT and SIFT             |
+| AGENCY  | All twelve, white-label, unlimited client slots         |
+
+SCOUT and SIFT run outbound prospecting. For a **client-owned** campaign they require SCALE or
+AGENCY, like any other channel the client is not otherwise paying for. For an **agency-owned**
+campaign — the agency prospecting for its own new clients — tier does not apply, because the
+agency is its own customer there.
 
 ## Operating modes
 
@@ -67,7 +78,7 @@ Set in `plan.md`. This is the single most important field in the workspace.
 actions always stop for human approval regardless of mode:
 
 1. Any change pushed to a live external system — publishing content, editing a live campaign,
-   sending email or SMS
+   sending email or SMS **to a client's own subscribers, customers, or contact list**
 2. Any increase to total monthly spend above `monthly_budget` in `budget.json`
 3. Shifting more than 20% of a single channel's allocation in one cycle
 4. Pausing a channel entirely
@@ -79,6 +90,13 @@ of any account.
 When an action hits a gate, append it to `clients/<slug>/approvals.md` with the action, the
 reason, the expected impact, and the reversal path. Never route around a gate. Never describe a
 gated action as done.
+
+**The one carve-out: outbound prospecting.** The agency's own cold outreach sends automatically,
+because it is metered by a deterministic gate script rather than by human review of each message.
+This does not loosen gate 1. Sending to a *client's* list is still gated in every mode; only cold
+prospects sourced into `pipeline/campaigns/` may be contacted this way, only through the
+`google-workspace` MCP server, and only within caps that a script — not an agent — enforces. See
+`run-prospecting-campaign`.
 
 ## budget.json
 
@@ -153,6 +171,7 @@ platform control.
 ## Reference material
 
 - `references/client-workspace-schema.md` — full field-level schema for every state file
+- `../run-prospecting-campaign/references/campaign-schema.md` — the same, for `pipeline/`
 - `references/metrics-definitions.md` — exact definition of every metric, and the attribution
   caveats to state when reporting them
 - `../../scripts/digest-exports.py` — the export digest script. Standard library only.

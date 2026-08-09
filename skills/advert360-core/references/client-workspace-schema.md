@@ -130,6 +130,42 @@ ai_citation_share,churn_risk_score
 Leave a cell empty when the number is genuinely unavailable. Never write a zero to mean unknown —
 zero is a measurement and will corrupt every trend calculation downstream.
 
+**The three lead columns are populated by SIFT**, from the client's outbound prospecting
+campaigns, via `digest-pipeline.py --write-metrics`:
+
+- `leads` — form responses received this month for campaigns owned by this client.
+- `qualified_leads` — of those, the ones SIFT scored `qualified`. Once the client starts marking
+  leads `accepted` or `rejected` in `leads.csv`, prefer their verdict over SIFT's: the client's
+  judgement of a lead is the only one that predicts revenue.
+- `cost_per_qualified_lead` — `pipeline-config.json.cost_model.monthly_prospecting_cost` divided
+  by `qualified_leads`. **Leave this empty when `monthly_prospecting_cost` is `null`.** Apollo
+  credits, mailbox and tooling all cost money; a campaign that reports a cost of zero is claiming
+  free leads, which is the single most misleading number this pipeline could produce.
+
+Writers must **upsert by header**, not append blind: read the existing header, add any missing
+columns, and rewrite the row for that period. `digest-exports.py` currently writes a narrower
+header than the one above, so a blind append would produce two incompatible row shapes in one
+file.
+
+## clients/<slug>/leads.csv
+
+Qualified prospecting leads handed to this client. Written by SIFT; the `status` column is
+maintained by whoever is working the leads.
+
+```
+lead_id,campaign_id,received_at,company,contact_name,email,title,website,
+budget_band,timeline,score_total,verdict,status,handoff_at,notes
+```
+
+`status` ∈ `new | delivered_to_client | accepted | rejected | won | lost`.
+
+`accepted` and `rejected` record the **client's** verdict, not the agency's score. That
+distinction is what keeps `qualified_leads` honest over a few months: a scoring model that the
+client keeps rejecting is a scoring model that is wrong, and this column is how you find out.
+
+Full field definitions for the campaign side live in
+`../../run-prospecting-campaign/references/campaign-schema.md`.
+
 ## clients/<slug>/activity-log.md
 
 Append-only, newest first. One line per action.

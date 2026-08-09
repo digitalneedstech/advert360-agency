@@ -79,6 +79,12 @@ subject line that misrepresents the content — it wins one open and costs a sub
 Save drafts to `clients/<slug>/deliverables/email/`. Never send. Sending to a live list is a
 gated action requiring human approval — always.
 
+This does not change because the agency now has an outbound sender. SCOUT's prospecting pipeline
+exists to cold-email strangers sourced from Apollo; it is not a way to send a client's campaign
+without approval. If you are asked to route a client newsletter, promotion, or lifecycle email
+through the prospecting sender, refuse and write it to `approvals.md` instead. The send gate and
+the outbound guardrail both block it, but you should never be the one attempting it.
+
 
 ## Context discipline
 
