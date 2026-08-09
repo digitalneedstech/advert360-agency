@@ -625,6 +625,105 @@ yourself:
 touch <workspace>/pipeline/HALT
 ```
 
+## The full cycle — what happens after the runbooks
+
+The two runbooks above are the *first* pass. This is what the loop looks like once it is turning,
+and where each piece hands off to the next. Read this once and the rest of the plugin stops feeling
+like a pile of separate features.
+
+### The whole thing in one line
+
+**Apollo → outreach email → form response → SIFT scores it → qualified only → onboard or hand to a
+client → weekly cycles → monthly report → the numbers feed back into the next campaign.**
+
+### Stage 1 — a stranger becomes a response
+
+Runbook B, steps 1–7. Ends when someone submits your form. Nothing is qualified yet — a response is
+an intent signal, not a lead.
+
+### Stage 2 — the response gets scored (automatic)
+
+You never trigger this. It runs as **stage 0** of whichever review you run next:
+
+| Campaign owner | Harvested by | You say |
+| --- | --- | --- |
+| `agency` | `agency-portfolio-review` | *"How is the agency doing?"* |
+| a client slug | `run-marketing-cycle` | *"Run the weekly cycle for bloom-skincare"* |
+
+SIFT scores each response 0–100 on ICP fit, budget signal, timing and authority, then writes a
+verdict: `qualified`, `nurture`, or `disqualified`. Only `qualified` moves on. This is deliberate —
+the point of the pipeline is to protect your calendar, not fill it.
+
+**So responses sit unread until you run a cycle.** If you are actively sending, run one at least
+weekly. A lead that waited nine days is usually a lead that already bought elsewhere.
+
+### Stage 3a — an agency lead becomes a client
+
+For `owner: agency` campaigns, a qualified response routes into `onboard-client`:
+
+> *"Onboard the qualified lead from the SaaS founders campaign."*
+
+Onboarding is **prefilled from what they already told you** — company, website, budget band,
+timeline, goal — and marks those fields as *needs confirming* rather than assuming them. You are
+confirming a form, not running a discovery call from scratch.
+
+It also does one thing that matters more than it looks: **appends their domain to
+`suppression.csv`**. Your new client can never be cold-emailed by a future campaign.
+
+You pick their tier and `operating_mode` here. Use `review` mode for the first two cycles of any new
+client — every deliverable waits for you until you trust the output.
+
+### Stage 3b — a client lead is delivered to the client
+
+For `owner: <client-slug>` campaigns, qualified responses land in `clients/<slug>/leads.csv` and the
+`leads` / `qualified_leads` / `cost_per_qualified_lead` columns of that month's metrics file are
+populated. Two consequences:
+
+- The lead has a `status` you should keep current: `new → delivered_to_client → accepted | rejected
+  → won | lost`. **`accepted` and `rejected` record the client's verdict, not yours** — that is what
+  keeps `qualified_leads` honest over months instead of measuring your own optimism.
+- Because the numbers land in the same metrics file APEX already reads, outbound becomes directly
+  comparable with paid channels at the next cycle. That is the whole reason it writes there.
+
+### Stage 4 — the client enters the normal rhythm
+
+From here it is Runbook A, and outbound is just another channel in it:
+
+1. Fresh data arrives in `clients/<slug>/data/` (scheduled fetch or manual export)
+2. *"Run the weekly cycle for `<slug>`"* — stage 0 harvests any responses, then the channel agents
+   that survived triage run, then APEX reconciles them
+3. You action whatever is sitting in `clients/<slug>/approvals.md`
+4. Monthly: *"Build the monthly report for `<slug>`"* → `client-report`
+
+### Stage 5 — the loop closes
+
+At the monthly portfolio review, `cost_per_qualified_lead` from stage 3 sits next to your paid
+channel numbers. That comparison is what tells you the next campaign's ICP, budget and whether to
+run outbound at all. Feed it back into the Apollo query rather than into the scoring thresholds —
+if the leads are weak, you targeted the wrong people; loosening SIFT only hides it.
+
+### The operating rhythm
+
+| Cadence | What you say | What it covers |
+| --- | --- | --- |
+| **Daily, while a campaign is live** | nothing | The send loop runs under its caps. Check in only if Claude reports a repeated `blocked_*` status. |
+| **Weekly, per active client** | *"Run the weekly cycle for `<slug>`"* | Harvests responses, 2–4 channel agents, tactical adjustments |
+| **Weekly, for the agency** | *"How is the agency doing?"* | Harvests agency responses, churn risk, aged approvals, pipeline health |
+| **Monthly, per client** | *"Run the monthly cycle"* then *"build the report"* | Full pass incl. technical audit and budget reallocation |
+| **Monthly, for the agency** | *"Portfolio review"* | Revenue, concentration risk, agent health, cost per qualified lead |
+| **When a campaign finishes** | *"How did the campaign do?"* | Response rate with sample size, verdict split, what to change next |
+
+### Where a lead can get stuck, and what it looks like
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| Responses exist but nothing is scored | No cycle has run since they arrived | Run the cycle. Stage 0 is the only harvester. |
+| `contacted.csv` is all `blocked_dry_run` | The campaign is still in dry run | Runbook B step 7 — and only after you have read the copy |
+| `contacted.csv` is all `blocked_disabled` | `pipeline-config.json` still ships `enabled: false` | Same step. Both switches are needed. |
+| Everything is `blocked_cap_day` | Working as designed | Wait. Raising the cap to go faster is how domains get burned. |
+| Qualified leads never reach the client | `status` never moved past `new` | Update `leads.csv`, or ask Claude to |
+| `cost_per_qualified_lead` is empty | `cost_model.monthly_prospecting_cost` is unset | Set it. Empty means unmeasured, never zero. |
+
 ## How to actually get value from this
 
 - **Run agency-owned campaigns first.** You are your own lowest-risk client. If the copy is weak
